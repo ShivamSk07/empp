@@ -25,4 +25,3 @@
   from = "/hiring/*"
   to = "/hiring/index.html"
   status = 200
-

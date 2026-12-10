@@ -7,4 +7,3 @@ module.exports.handler = async (event, context) => {
     await ensureDbReady();
     return handler(event, context);
 };
-
