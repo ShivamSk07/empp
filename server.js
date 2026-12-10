@@ -23,10 +23,10 @@ try {
 } catch (e) {}
 
 const PORT = Number(process.env.PORT || 3000);
-const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_hvgwk3tzb2FU@ep-cold-tree-bi7tk48u-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
-const ADMIN_ID = process.env.ADMIN_ID || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS || 'vforever@admin2026';
-const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'vf_admin_secret_token_2026';
+const DATABASE_URL = process.env.DATABASE_URL;
+const ADMIN_ID = process.env.ADMIN_ID;
+const ADMIN_PASS = process.env.ADMIN_PASS;
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN;
 
 const pool = new Pool({
     connectionString: DATABASE_URL,
