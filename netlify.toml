@@ -1,0 +1,28 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["pg", "pg-native"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/api/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/hiring"
+  to = "/hiring/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/hiring/"
+  to = "/hiring/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/hiring/*"
+  to = "/hiring/index.html"
+  status = 200
+
