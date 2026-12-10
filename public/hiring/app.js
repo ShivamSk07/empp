@@ -26,8 +26,20 @@
     var quizSelected = null;
 
     var adminToken = null;
-    var adminOverview = { candidates: [], slots: [], tickets: [] };
+    var adminOverview = { candidates: [], slots: [], tickets: [], portalSettings: {} };
     var adminTicketFilter = 'all';
+    var adminSubTab = 'candidates';
+    var adminSearchQuery = '';
+    var portalSettings = {
+        brandName: 'Vforever',
+        portalTitle: 'Candidate Portal',
+        loginTitle: 'Sign in to your workspace',
+        loginSubtitle: 'Enter your assigned Candidate ID and password to continue.',
+        announcementBanner: '',
+        round2Instructions: '',
+        supportNote: '',
+        footerNote: ''
+    };
 
     var toastTimer = null;
     var countdownInterval = null;
@@ -1407,12 +1419,47 @@
         });
     }
 
+    async function loadPortalSettings() {
+        try {
+            var res = await apiJson('/api/portal-settings');
+            if (res && res.settings) {
+                portalSettings = Object.assign({}, portalSettings, res.settings);
+                applyPortalSettings();
+            }
+        } catch (e) {}
+    }
+
+    function applyPortalSettings() {
+        var s = portalSettings || {};
+        var setTxt = function (id, val) { var el = document.getElementById(id); if (el && val) el.textContent = val; };
+        setTxt('loginBrandWordmark', s.brandName);
+        setTxt('loginPortalBadge', s.portalTitle);
+        setTxt('loginTitleEl', s.loginTitle);
+        setTxt('loginSubtitleEl', s.loginSubtitle);
+        setTxt('appBrandWordmark', s.brandName);
+        setTxt('appPortalBadge', s.portalTitle);
+        var bar = document.getElementById('portalAnnouncementBar');
+        if (bar) {
+            if (s.announcementBanner && s.announcementBanner.trim()) {
+                bar.textContent = s.announcementBanner.trim();
+                bar.classList.remove('hidden');
+            } else {
+                bar.textContent = '';
+                bar.classList.add('hidden');
+            }
+        }
+    }
+
     /* ---------------------------------------------------------
        9. HIDDEN OPERATIONS CONSOLE (#adminShell)
        --------------------------------------------------------- */
     async function loadAndRenderAdmin() {
         try {
             adminOverview = await apiJson('/api/admin/overview', { headers: { 'x-admin-token': adminToken } });
+            if (adminOverview && adminOverview.portalSettings) {
+                portalSettings = Object.assign({}, portalSettings, adminOverview.portalSettings);
+                applyPortalSettings();
+            }
             renderAdminConsole();
         } catch (err) { showToast('Session expired.'); signOutAll(); }
     }
@@ -1423,103 +1470,326 @@
         var cands = adminOverview.candidates || [];
         var slots = adminOverview.slots || [];
         var tickets = adminOverview.tickets || [];
+        var ps = Object.assign({}, portalSettings, adminOverview.portalSettings || {});
         var bookedCount = slots.filter(function (s) { return Boolean(s.bookedByCid); }).length;
 
-        var candCardsHtml = cands.map(function (c) {
-            var bookedSlot = slots.find(function (s) { return s.bookedByCid === c.cid; });
-            var docs = c.documents || {};
-            var roundOpts = ['Cleared', 'Scheduled', 'Yet to Schedule', 'Upcoming', 'Under Review', 'Pending', 'Offered', 'Not Selected'];
-            var docOpts = ['Pending Review', 'Verified', 'Re-upload Needed'];
-            var profOpts = ['incomplete', 'under_review', 'approved', 'changes_requested'];
-            function makeSel(f, v) {
-                return '<select data-cid="' + c.cid + '" data-field="' + f + '" class="admin-status-sel w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-ink outline-none">' +
-                    roundOpts.map(function (o) { return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>';
-            }
-            return (
-                '<div class="e-card p-5 space-y-4">' +
-                    '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                        '<div><h3 class="text-sm font-semibold text-ink">' + escapeHtml(c.fullName) + ' (CID ' + c.cid + ')</h3><p class="text-xs text-muted">GPA: ' + c.calibratedGpa.toFixed(3) + ' &middot; Profile ' + getProfileCompleteness(c).pct + '% &middot; Status: <strong>' + escapeHtml((c.profileStatus || 'incomplete').replace('_', ' ')) + '</strong></p></div>' +
-                        '<div class="px-2.5 py-1 rounded border text-xs font-medium ' + (bookedSlot ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200') + '">' + (bookedSlot ? 'Booked: ' + escapeHtml(bookedSlot.slotLabel) + ' (' + escapeHtml(bookedSlot.timeWindow) + ')' : 'No Slot Booked') + '</div>' +
-                    '</div>' +
-                    '<div class="p-3 rounded-lg bg-canvas border border-line text-[11px] text-muted space-y-1">' +
-                        '<div><strong class="text-ink">Contact:</strong> ' + escapeHtml(c.email || '—') + ' &middot; ' + escapeHtml(c.phone || '—') + ' &middot; ' + escapeHtml(c.city || '—') + '</div>' +
-                        '<div><strong class="text-ink">Links:</strong> GitHub: ' + escapeHtml(c.github || '—') + ' &middot; LinkedIn: ' + escapeHtml(c.linkedin || '—') + ' &middot; Portfolio: ' + escapeHtml(c.portfolio || '—') + '</div>' +
-                        '<div><strong class="text-ink">Skills:</strong> ' + escapeHtml((c.skills || []).join(', ') || 'None added') + '</div>' +
-                        (c.bio ? '<div><strong class="text-ink">Bio:</strong> ' + escapeHtml(c.bio) + '</div>' : '') +
-                    '</div>' +
-                    '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">' +
-                        '<div><label class="block text-[10px] text-muted mb-1">Profile Review</label><select id="adminProfStatus-' + c.cid + '" class="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-ink outline-none">' + profOpts.map(function (o) { return '<option value="' + o + '"' + ((c.profileStatus || 'incomplete') === o ? ' selected' : '') + '>' + o.replace('_', ' ') + '</option>'; }).join('') + '</select></div>' +
-                        '<div><label class="block text-[10px] text-muted mb-1">Round 1</label>' + makeSel('round1Status', c.round1Status) + '</div>' +
-                        '<div><label class="block text-[10px] text-muted mb-1">Round 2</label>' + makeSel('round2Status', c.round2Status) + '</div>' +
-                        '<div><label class="block text-[10px] text-muted mb-1">Round 3</label>' + makeSel('round3Status', c.round3Status) + '</div>' +
-                        '<div><label class="block text-[10px] text-muted mb-1">Offer</label>' + makeSel('offerStatus', c.offerStatus) + '</div>' +
-                        '<div><label class="block text-[10px] text-muted mb-1">Vault</label><select id="adminDocStatus-' + c.cid + '" class="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-ink outline-none">' + docOpts.map(function (o) { return '<option value="' + o + '"' + ((docs.verificationStatus || 'Pending Review') === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>' +
-                    '</div>' +
-                    (docs.resumeUrl || docs.collegeIdUrl || docs.projectDemoUrl
-                        ? '<div class="flex flex-wrap gap-2 text-[11px]">' +
-                              (docs.resumeUrl ? '<a href="' + escapeHtml(docs.resumeUrl) + '" target="_blank" class="px-2.5 py-1 rounded bg-canvas border border-line text-ink hover:underline">Resume</a>' : '') +
-                              (docs.collegeIdUrl ? '<a href="' + escapeHtml(docs.collegeIdUrl) + '" target="_blank" class="px-2.5 py-1 rounded bg-canvas border border-line text-ink hover:underline">College ID</a>' : '') +
-                              (docs.projectDemoUrl ? '<a href="' + escapeHtml(docs.projectDemoUrl) + '" target="_blank" class="px-2.5 py-1 rounded bg-canvas border border-line text-ink hover:underline">Project Demo</a>' : '') +
-                          '</div>'
-                        : '') +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
-                        '<input type="text" id="adminPm-' + c.cid + '" value="' + escapeHtml(c.productManager || '') + '" placeholder="Assign Product Manager Name..." class="sm:col-span-4 bg-white border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" />' +
-                        '<input type="text" id="adminRemarks-' + c.cid + '" value="' + escapeHtml(c.adminRemarks || '') + '" placeholder="Hiring team note..." class="sm:col-span-6 bg-white border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" />' +
-                        '<button type="button" data-cid="' + c.cid + '" class="admin-save-cand-btn sm:col-span-2 px-4 py-1.5 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Save</button>' +
-                    '</div>' +
-                '</div>'
-            );
-        }).join('');
+        var navHtml =
+            '<div class="flex flex-wrap items-center justify-between gap-3">' +
+                '<div class="flex flex-wrap gap-1.5 bg-white border border-line rounded-lg p-1">' +
+                    [
+                        { id: 'candidates', label: 'Candidates & Access (' + cands.length + ')' },
+                        { id: 'slots', label: 'Interview Slots (' + slots.length + ')' },
+                        { id: 'tickets', label: 'Support Tickets (' + tickets.length + ')' },
+                        { id: 'content', label: 'Portal Content (CMS)' }
+                    ].map(function (t) {
+                        var active = adminSubTab === t.id;
+                        return '<button type="button" data-admin-tab="' + t.id + '" class="admin-subtab-btn px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ' + (active ? 'bg-ink text-white' : 'text-muted hover:text-ink') + '">' + t.label + '</button>';
+                    }).join('') +
+                '</div>' +
+            '</div>';
 
-        var filteredTickets = tickets.filter(function (t) {
-            if (adminTicketFilter === 'query') return t.type === 'query';
-            if (adminTicketFilter === 'complaint') return t.type === 'complaint';
-            if (adminTicketFilter === 'open') return t.status !== 'resolved';
-            return true;
-        });
-
-        container.innerHTML =
+        var statsHtml =
             '<div class="e-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-line">' +
-                '<div class="p-4"><div class="text-[11px] text-muted">Candidates</div><div class="text-xl font-semibold mt-1">' + cands.length + '</div></div>' +
+                '<div class="p-4"><div class="text-[11px] text-muted">Candidates / Employees</div><div class="text-xl font-semibold mt-1">' + cands.length + '</div></div>' +
                 '<div class="p-4"><div class="text-[11px] text-muted">Round 2 Booked</div><div class="text-xl font-semibold mt-1">' + bookedCount + ' / ' + slots.length + '</div></div>' +
                 '<div class="p-4"><div class="text-[11px] text-muted">Open Queries</div><div class="text-xl font-semibold mt-1">' + tickets.filter(function (t) { return t.type === 'query' && t.status !== 'resolved'; }).length + '</div></div>' +
                 '<div class="p-4"><div class="text-[11px] text-muted">Open Complaints</div><div class="text-xl font-semibold mt-1">' + tickets.filter(function (t) { return t.type === 'complaint' && t.status !== 'resolved'; }).length + '</div></div>' +
-            '</div>' +
-            '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
-                '<div class="lg:col-span-7 space-y-4">' + candCardsHtml +
-                    '<div class="pt-2 space-y-3">' +
-                        '<div class="flex items-center justify-between"><h2 class="text-xs font-semibold uppercase text-muted">Support Inbox</h2><div class="flex gap-1">' +
-                            ['all', 'query', 'complaint', 'open'].map(function (f) { return '<button type="button" data-tfilter="' + f + '" class="admin-tfilter-btn px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer ' + (adminTicketFilter === f ? 'bg-ink text-white border-ink' : 'bg-white text-muted border-line') + '">' + f.toUpperCase() + '</button>'; }).join('') +
-                        '</div></div>' +
-                        (filteredTickets.length ? filteredTickets.map(function (t) {
-                            return '<div class="e-card p-4 space-y-2.5"><div class="flex justify-between"><span class="text-xs font-semibold">' + escapeHtml(t.candidateName) + ' (' + t.cid + ') &middot; ' + escapeHtml(t.type.toUpperCase()) + '</span><select id="tStatus-' + t.id + '" class="border border-neutral-300 rounded px-2 py-0.5 text-[11px]"><option value="open"' + (t.status === 'open' ? ' selected' : '') + '>Open</option><option value="in_progress"' + (t.status === 'in_progress' ? ' selected' : '') + '>In Progress</option><option value="resolved"' + (t.status === 'resolved' ? ' selected' : '') + '>Resolved</option></select></div><div class="text-xs font-medium">' + escapeHtml(t.subject) + '</div><p class="text-xs text-muted">' + escapeHtml(t.message) + '</p><div class="flex gap-2"><input type="text" id="tReply-' + t.id + '" value="' + escapeHtml(t.adminReply || '') + '" placeholder="Official response..." class="flex-1 border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" /><button type="button" data-tid="' + t.id + '" class="admin-reply-btn px-3.5 py-1.5 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Send</button></div></div>';
-                        }).join('') : '<div class="e-card p-5 text-center text-xs text-muted">No tickets.</div>') +
-                    '</div>' +
-                '</div>' +
-                '<div class="lg:col-span-5 space-y-4">' +
-                    '<div class="e-card p-4 space-y-2.5"><div class="text-xs font-semibold">Add Interview Slot</div><div class="grid grid-cols-2 gap-2"><input id="newSlotDate" type="date" value="2026-12-13" class="border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" /><input id="newSlotLabel" type="text" placeholder="Sun, 13 Dec 2026" class="border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" /></div><input id="newSlotTime" type="text" placeholder="05:00 PM – 06:00 PM IST" class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" /><input id="newSlotMeet" type="url" placeholder="Meeting Link (optional)" class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" /><button type="button" id="adminAddSlotBtn" class="w-full py-2 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Add Slot</button></div>' +
-                    '<div class="e-card divide-y divide-line overflow-hidden">' + slots.map(function (s) {
-                        return '<div class="p-3 flex items-center justify-between gap-2"><div><div class="text-xs font-medium">' + escapeHtml(s.slotLabel) + ' · ' + escapeHtml(s.timeWindow) + '</div><div class="text-[11px] ' + (s.bookedByCid ? 'text-emerald-700 font-medium' : 'text-muted') + '">' + (s.bookedByCid ? 'Booked by ' + escapeHtml(s.bookedByName || s.bookedByCid) : 'Available') + '</div></div>' + (!s.bookedByCid ? '<button type="button" data-del-slot="' + s.id + '" class="admin-del-slot-btn px-2 py-1 rounded border border-line text-[11px] text-red-700 cursor-pointer">Delete</button>' : '') + '</div>';
-                    }).join('') + '</div>' +
-                '</div>' +
             '</div>';
+
+        var bodyHtml = '';
+
+        if (adminSubTab === 'candidates') {
+            var q = (adminSearchQuery || '').trim().toLowerCase();
+            var filteredCands = cands.filter(function (c) {
+                if (!q) return true;
+                return String(c.cid).toLowerCase().indexOf(q) !== -1 ||
+                    String(c.fullName || '').toLowerCase().indexOf(q) !== -1 ||
+                    String(c.role || '').toLowerCase().indexOf(q) !== -1;
+            });
+
+            var roundOpts = ['Cleared', 'Scheduled', 'Yet to Schedule', 'Upcoming', 'Under Review', 'Pending', 'Offered', 'Not Selected'];
+            var docOpts = ['Pending Review', 'Verified', 'Re-upload Needed'];
+            var profOpts = ['incomplete', 'under_review', 'approved', 'changes_requested'];
+
+            var addCandFormHtml =
+                '<details class="e-card p-4">' +
+                    '<summary class="text-xs font-semibold text-ink cursor-pointer select-none">+ Add New Candidate / Employee</summary>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 mt-3 pt-3 border-t border-line">' +
+                        '<input id="newCandCid" type="text" placeholder="CID (e.g. 241005)" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newCandPass" type="text" placeholder="Password" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newCandName" type="text" placeholder="Full Name" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newCandRole" type="text" value="Full-Stack Engineering Intern" placeholder="Role" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newCandGpa" type="number" step="0.01" value="7.50" placeholder="Calibrated GPA" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newCandGrade" type="text" value="B+" placeholder="Grade (e.g. A, B+)" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newCandPm" type="text" placeholder="Product Manager (optional)" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<button type="button" id="adminCreateCandBtn" class="px-4 py-1.5 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Create Candidate</button>' +
+                    '</div>' +
+                '</details>';
+
+            var searchHtml =
+                '<div class="flex items-center gap-2">' +
+                    '<input id="adminCandSearch" type="text" value="' + escapeHtml(adminSearchQuery) + '" placeholder="Search by CID, Name, or Role..." class="w-full sm:max-w-xs bg-white border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" />' +
+                '</div>';
+
+            var candCardsHtml = filteredCands.map(function (c) {
+                var bookedSlot = slots.find(function (s) { return s.bookedByCid === c.cid; });
+                var docs = c.documents || {};
+                function makeSel(f, v) {
+                    return '<select data-cid="' + escapeHtml(c.cid) + '" data-field="' + f + '" class="admin-status-sel w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-ink outline-none">' +
+                        roundOpts.map(function (o) { return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>';
+                }
+                var deadlineVal = c.round2DeadlineAt ? String(c.round2DeadlineAt).slice(0, 16) : '';
+                return (
+                    '<div class="e-card p-5 space-y-4">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                            '<div><h3 class="text-sm font-semibold text-ink">' + escapeHtml(c.fullName) + ' (CID ' + escapeHtml(c.cid) + ')</h3><p class="text-xs text-muted">Role: ' + escapeHtml(c.role) + ' &middot; GPA: ' + Number(c.calibratedGpa || 0).toFixed(3) + ' &middot; Profile ' + getProfileCompleteness(c).pct + '%</p></div>' +
+                            '<div class="flex items-center gap-2">' +
+                                '<div class="px-2.5 py-1 rounded border text-xs font-medium ' + (bookedSlot ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200') + '">' + (bookedSlot ? 'Slot: ' + escapeHtml(bookedSlot.slotLabel) + ' (' + escapeHtml(bookedSlot.timeWindow) + ')' : 'No Slot Booked') + '</div>' +
+                                '<button type="button" data-del-cid="' + escapeHtml(c.cid) + '" class="admin-del-cand-btn px-2.5 py-1 rounded border border-red-200 bg-red-50 text-red-700 text-xs font-medium cursor-pointer">Delete</button>' +
+                            '</div>' +
+                        '</div>' +
+
+                        '<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 p-3 rounded-lg bg-canvas border border-line">' +
+                            '<div><label class="block text-[10px] text-muted mb-1">CID</label><input type="text" id="adminCid-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.cid) + '" class="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs font-mono outline-none" /></div>' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Password</label><input type="text" id="adminPass-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.password || '') + '" class="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs font-mono outline-none" /></div>' +
+                            '<div class="col-span-2"><label class="block text-[10px] text-muted mb-1">Full Name</label><input type="text" id="adminName-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.fullName || '') + '" class="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs outline-none" /></div>' +
+                            '<div class="col-span-2"><label class="block text-[10px] text-muted mb-1">Role / Title</label><input type="text" id="adminRole-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.role || '') + '" class="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs outline-none" /></div>' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Cal. GPA / Grade</label><div class="flex gap-1"><input type="number" step="0.001" id="adminGpa-' + escapeHtml(c.cid) + '" value="' + Number(c.calibratedGpa || 0) + '" class="w-2/3 bg-white border border-neutral-300 rounded-lg px-1.5 py-1.5 text-xs outline-none" /><input type="text" id="adminGrade-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.grade || '') + '" class="w-1/3 bg-white border border-neutral-300 rounded-lg px-1.5 py-1.5 text-xs outline-none" /></div></div>' +
+                        '</div>' +
+
+                        '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Profile Review</label><select id="adminProfStatus-' + escapeHtml(c.cid) + '" class="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-ink outline-none">' + profOpts.map(function (o) { return '<option value="' + o + '"' + ((c.profileStatus || 'incomplete') === o ? ' selected' : '') + '>' + o.replace('_', ' ') + '</option>'; }).join('') + '</select></div>' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Round 1</label>' + makeSel('round1Status', c.round1Status) + '</div>' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Round 2</label>' + makeSel('round2Status', c.round2Status) + '</div>' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Round 3</label>' + makeSel('round3Status', c.round3Status) + '</div>' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Offer</label>' + makeSel('offerStatus', c.offerStatus) + '</div>' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Vault</label><select id="adminDocStatus-' + escapeHtml(c.cid) + '" class="w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-ink outline-none">' + docOpts.map(function (o) { return '<option value="' + o + '"' + ((docs.verificationStatus || 'Pending Review') === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>' +
+                        '</div>' +
+
+                        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+                            '<input type="text" id="adminEmail-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.email || '') + '" placeholder="Email" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                            '<input type="text" id="adminPhone-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.phone || '') + '" placeholder="Phone" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                            '<input type="text" id="adminSkills-' + escapeHtml(c.cid) + '" value="' + escapeHtml((c.skills || []).join(', ')) + '" placeholder="Skills (comma-separated)" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '</div>' +
+
+                        (docs.resumeUrl || docs.collegeIdUrl || docs.projectDemoUrl
+                            ? '<div class="flex flex-wrap gap-2 text-[11px]">' +
+                                  (docs.resumeUrl ? '<a href="' + escapeHtml(docs.resumeUrl) + '" target="_blank" class="px-2.5 py-1 rounded bg-canvas border border-line text-ink hover:underline">Resume</a>' : '') +
+                                  (docs.collegeIdUrl ? '<a href="' + escapeHtml(docs.collegeIdUrl) + '" target="_blank" class="px-2.5 py-1 rounded bg-canvas border border-line text-ink hover:underline">College ID</a>' : '') +
+                                  (docs.projectDemoUrl ? '<a href="' + escapeHtml(docs.projectDemoUrl) + '" target="_blank" class="px-2.5 py-1 rounded bg-canvas border border-line text-ink hover:underline">Project Demo</a>' : '') +
+                              '</div>'
+                            : '') +
+
+                        '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                            '<input type="text" id="adminPm-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.productManager || '') + '" placeholder="Product Manager Name..." class="sm:col-span-3 bg-white border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" />' +
+                            '<input type="text" id="adminRemarks-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.adminRemarks || '') + '" placeholder="Hiring team note..." class="sm:col-span-4 bg-white border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" />' +
+                            '<input type="datetime-local" id="adminDeadline-' + escapeHtml(c.cid) + '" value="' + escapeHtml(deadlineVal) + '" title="Round 2 Deadline" class="sm:col-span-3 bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs outline-none" />' +
+                            '<button type="button" data-cid="' + escapeHtml(c.cid) + '" class="admin-save-cand-btn sm:col-span-2 px-4 py-1.5 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Save All</button>' +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join('');
+
+            bodyHtml = addCandFormHtml + searchHtml + (candCardsHtml || '<div class="e-card p-6 text-center text-xs text-muted">No matching candidates found.</div>');
+        } else if (adminSubTab === 'slots') {
+            bodyHtml =
+                '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
+                    '<div class="lg:col-span-4">' +
+                        '<div class="e-card p-4 space-y-2.5">' +
+                            '<div class="text-xs font-semibold">Add Interview Slot</div>' +
+                            '<div class="grid grid-cols-2 gap-2"><input id="newSlotDate" type="date" value="2026-12-13" class="border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" /><input id="newSlotLabel" type="text" placeholder="Sun, 13 Dec 2026" class="border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" /></div>' +
+                            '<input id="newSlotTime" type="text" placeholder="05:00 PM – 06:00 PM IST" class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" />' +
+                            '<input id="newSlotInterviewer" type="text" value="Vforever Tech Panel" placeholder="Interviewer" class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" />' +
+                            '<input id="newSlotMeet" type="url" placeholder="Meeting Link (optional)" class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" />' +
+                            '<button type="button" id="adminAddSlotBtn" class="w-full py-2 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Add Slot</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="lg:col-span-8 space-y-3">' +
+                        slots.map(function (s) {
+                            var assignOpts = '<option value="">-- Unassigned (Available) --</option>' + cands.map(function (c) {
+                                return '<option value="' + escapeHtml(c.cid) + '"' + (s.bookedByCid === c.cid ? ' selected' : '') + '>' + escapeHtml(c.fullName) + ' (' + escapeHtml(c.cid) + ')</option>';
+                            }).join('');
+                            return '<div class="e-card p-4 space-y-2.5">' +
+                                '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+                                    '<input id="slotLabel-' + s.id + '" type="text" value="' + escapeHtml(s.slotLabel) + '" placeholder="Label" class="border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" />' +
+                                    '<input id="slotTime-' + s.id + '" type="text" value="' + escapeHtml(s.timeWindow) + '" placeholder="Time Window" class="border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" />' +
+                                    '<input id="slotInt-' + s.id + '" type="text" value="' + escapeHtml(s.interviewer || '') + '" placeholder="Interviewer" class="border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" />' +
+                                '</div>' +
+                                '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                                    '<input id="slotMeet-' + s.id + '" type="url" value="' + escapeHtml(s.meetingLink || '') + '" placeholder="Meeting Link" class="sm:col-span-5 border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs" />' +
+                                    '<select id="slotAssign-' + s.id + '" class="sm:col-span-4 border border-neutral-300 rounded-lg px-2 py-1.5 text-xs">' + assignOpts + '</select>' +
+                                    '<button type="button" data-save-slot="' + s.id + '" class="admin-save-slot-btn sm:col-span-2 px-3 py-1.5 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Save</button>' +
+                                    '<button type="button" data-del-slot="' + s.id + '" class="admin-del-slot-btn sm:col-span-1 px-2 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs cursor-pointer">Del</button>' +
+                                '</div>' +
+                            '</div>';
+                        }).join('') +
+                    '</div>' +
+                '</div>';
+        } else if (adminSubTab === 'tickets') {
+            var filteredTickets = tickets.filter(function (t) {
+                if (adminTicketFilter === 'query') return t.type === 'query';
+                if (adminTicketFilter === 'complaint') return t.type === 'complaint';
+                if (adminTicketFilter === 'open') return t.status !== 'resolved';
+                return true;
+            });
+            bodyHtml =
+                '<div class="space-y-3">' +
+                    '<div class="flex items-center justify-between"><h2 class="text-xs font-semibold uppercase text-muted">Support Inbox</h2><div class="flex gap-1">' +
+                        ['all', 'query', 'complaint', 'open'].map(function (f) { return '<button type="button" data-tfilter="' + f + '" class="admin-tfilter-btn px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer ' + (adminTicketFilter === f ? 'bg-ink text-white border-ink' : 'bg-white text-muted border-line') + '">' + f.toUpperCase() + '</button>'; }).join('') +
+                    '</div></div>' +
+                    (filteredTickets.length ? filteredTickets.map(function (t) {
+                        return '<div class="e-card p-4 space-y-2.5"><div class="flex justify-between items-center gap-2"><span class="text-xs font-semibold">' + escapeHtml(t.candidateName) + ' (' + escapeHtml(t.cid) + ') &middot; ' + escapeHtml(t.type.toUpperCase()) + '</span><div class="flex items-center gap-2"><select id="tStatus-' + t.id + '" class="border border-neutral-300 rounded px-2 py-0.5 text-[11px]"><option value="open"' + (t.status === 'open' ? ' selected' : '') + '>Open</option><option value="in_progress"' + (t.status === 'in_progress' ? ' selected' : '') + '>In Progress</option><option value="resolved"' + (t.status === 'resolved' ? ' selected' : '') + '>Resolved</option></select><button type="button" data-del-ticket="' + t.id + '" class="admin-del-ticket-btn px-2 py-0.5 rounded border border-red-200 bg-red-50 text-red-700 text-[11px] cursor-pointer">Delete</button></div></div><div class="text-xs font-medium">' + escapeHtml(t.subject) + '</div><p class="text-xs text-muted">' + escapeHtml(t.message) + '</p><div class="flex gap-2"><input type="text" id="tReply-' + t.id + '" value="' + escapeHtml(t.adminReply || '') + '" placeholder="Official response..." class="flex-1 border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" /><button type="button" data-tid="' + t.id + '" class="admin-reply-btn px-3.5 py-1.5 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Send</button></div></div>';
+                    }).join('') : '<div class="e-card p-5 text-center text-xs text-muted">No tickets.</div>') +
+                '</div>';
+        } else if (adminSubTab === 'content') {
+            bodyHtml =
+                '<div class="e-card p-5 space-y-4 max-w-3xl">' +
+                    '<div><h2 class="text-sm font-semibold text-ink">Portal Content &amp; Branding (Database Synced)</h2><p class="text-xs text-muted mt-0.5">Yahan se aap live site ka content, login text, aur announcement banner database mein save karke turant update kar sakte hain.</p></div>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                        '<div><label class="block text-[11px] font-medium text-muted mb-1">Brand Name</label><input id="cmsBrandName" type="text" value="' + escapeHtml(ps.brandName || '') + '" class="w-full border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" /></div>' +
+                        '<div><label class="block text-[11px] font-medium text-muted mb-1">Portal Badge / Title</label><input id="cmsPortalTitle" type="text" value="' + escapeHtml(ps.portalTitle || '') + '" class="w-full border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" /></div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[11px] font-medium text-muted mb-1">Login Heading</label><input id="cmsLoginTitle" type="text" value="' + escapeHtml(ps.loginTitle || '') + '" class="w-full border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" /></div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[11px] font-medium text-muted mb-1">Login Subtitle</label><textarea id="cmsLoginSubtitle" rows="2" class="w-full border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none">' + escapeHtml(ps.loginSubtitle || '') + '</textarea></div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[11px] font-medium text-muted mb-1">Live Announcement Banner (khali chhodne par hide rahega)</label><input id="cmsBanner" type="text" value="' + escapeHtml(ps.announcementBanner || '') + '" placeholder="e.g. Round 2 slots open till 14 Dec!" class="w-full border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" /></div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[11px] font-medium text-muted mb-1">Round 2 Instructions</label><textarea id="cmsRound2Instr" rows="2" class="w-full border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none">' + escapeHtml(ps.round2Instructions || '') + '</textarea></div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[11px] font-medium text-muted mb-1">Support Desk Note</label><textarea id="cmsSupportNote" rows="2" class="w-full border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none">' + escapeHtml(ps.supportNote || '') + '</textarea></div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[11px] font-medium text-muted mb-1">Footer Note</label><input id="cmsFooterNote" type="text" value="' + escapeHtml(ps.footerNote || '') + '" class="w-full border border-neutral-300 rounded-lg px-3 py-1.5 text-xs outline-none" /></div>' +
+                    '</div>' +
+                    '<button type="button" id="adminSaveCmsBtn" class="px-5 py-2 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Save &amp; Publish Content</button>' +
+                '</div>';
+        }
+
+        container.innerHTML = statsHtml + navHtml + bodyHtml;
+
+        container.querySelectorAll('.admin-subtab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                adminSubTab = btn.getAttribute('data-admin-tab');
+                renderAdminConsole();
+            });
+        });
+
+        var searchEl = document.getElementById('adminCandSearch');
+        if (searchEl) {
+            searchEl.addEventListener('input', function (e) {
+                adminSearchQuery = e.target.value;
+                renderAdminConsole();
+                var nextEl = document.getElementById('adminCandSearch');
+                if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
+            });
+        }
+
+        var createBtn = document.getElementById('adminCreateCandBtn');
+        if (createBtn) {
+            createBtn.addEventListener('click', async function () {
+                var payload = {
+                    cid: document.getElementById('newCandCid').value.trim(),
+                    password: document.getElementById('newCandPass').value.trim(),
+                    fullName: document.getElementById('newCandName').value.trim(),
+                    role: document.getElementById('newCandRole').value.trim(),
+                    calibratedGpa: document.getElementById('newCandGpa').value,
+                    grade: document.getElementById('newCandGrade').value.trim(),
+                    productManager: document.getElementById('newCandPm').value.trim()
+                };
+                if (!payload.cid || !payload.password || !payload.fullName) {
+                    return showToast('CID, Password aur Full Name zaroori hai.');
+                }
+                try {
+                    await apiJson('/api/admin/candidates', { method: 'POST', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
+                    showToast('Candidate created: ' + payload.cid);
+                    await loadAndRenderAdmin();
+                } catch (err) { showToast(err.message || 'Create failed'); }
+            });
+        }
 
         container.querySelectorAll('.admin-save-cand-btn').forEach(function (btn) {
             btn.addEventListener('click', async function () {
                 var cid = btn.getAttribute('data-cid');
                 var candObj = cands.find(function (x) { return x.cid === cid; }) || {};
+                var skillsRaw = document.getElementById('adminSkills-' + cid).value;
+                var skillsArr = skillsRaw.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+                var deadlineRaw = document.getElementById('adminDeadline-' + cid).value;
                 var payload = {
+                    newCid: document.getElementById('adminCid-' + cid).value.trim(),
+                    password: document.getElementById('adminPass-' + cid).value.trim(),
+                    fullName: document.getElementById('adminName-' + cid).value.trim(),
+                    role: document.getElementById('adminRole-' + cid).value.trim(),
+                    calibratedGpa: document.getElementById('adminGpa-' + cid).value,
+                    grade: document.getElementById('adminGrade-' + cid).value.trim(),
+                    email: document.getElementById('adminEmail-' + cid).value.trim(),
+                    phone: document.getElementById('adminPhone-' + cid).value.trim(),
+                    skills: skillsArr,
                     adminRemarks: document.getElementById('adminRemarks-' + cid).value.trim(),
                     profileStatus: document.getElementById('adminProfStatus-' + cid).value,
                     productManager: document.getElementById('adminPm-' + cid).value.trim(),
+                    round2DeadlineAt: deadlineRaw ? new Date(deadlineRaw).toISOString() : null,
                     documents: Object.assign({}, candObj.documents || {}, { verificationStatus: document.getElementById('adminDocStatus-' + cid).value })
                 };
                 container.querySelectorAll('.admin-status-sel[data-cid="' + cid + '"]').forEach(function (sel) { payload[sel.getAttribute('data-field')] = sel.value; });
-                await apiJson('/api/admin/candidate/' + encodeURIComponent(cid) + '/status', { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
-                showToast('Updated ' + cid);
+                try {
+                    await apiJson('/api/admin/candidate/' + encodeURIComponent(cid), { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
+                    showToast('Saved ' + payload.newCid);
+                    await loadAndRenderAdmin();
+                } catch (err) { showToast(err.message || 'Update failed'); }
+            });
+        });
+
+        container.querySelectorAll('.admin-del-cand-btn').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                var cid = btn.getAttribute('data-del-cid');
+                if (!window.confirm('Delete candidate ' + cid + '? This also deletes their tickets and unbooks their slot.')) return;
+                try {
+                    await apiJson('/api/admin/candidate/' + encodeURIComponent(cid), { method: 'DELETE', headers: { 'x-admin-token': adminToken } });
+                    showToast('Deleted ' + cid);
+                    await loadAndRenderAdmin();
+                } catch (err) { showToast(err.message || 'Delete failed'); }
+            });
+        });
+
+        var addSlotBtn = document.getElementById('adminAddSlotBtn');
+        if (addSlotBtn) {
+            addSlotBtn.addEventListener('click', async function () {
+                var slotDate = document.getElementById('newSlotDate').value;
+                var slotLabel = document.getElementById('newSlotLabel').value.trim();
+                var timeWindow = document.getElementById('newSlotTime').value.trim();
+                var interviewer = document.getElementById('newSlotInterviewer').value.trim();
+                var meetingLink = document.getElementById('newSlotMeet').value.trim();
+                if (!slotDate || !slotLabel || !timeWindow) return showToast('Fill date, label, and time.');
+                await apiJson('/api/admin/slots', { method: 'POST', headers: { 'x-admin-token': adminToken }, body: JSON.stringify({ slotDate: slotDate, slotLabel: slotLabel, timeWindow: timeWindow, interviewer: interviewer, meetingLink: meetingLink }) });
+                showToast('Slot added.');
+                await loadAndRenderAdmin();
+            });
+        }
+
+        container.querySelectorAll('.admin-save-slot-btn').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                var id = btn.getAttribute('data-save-slot');
+                var payload = {
+                    slotLabel: document.getElementById('slotLabel-' + id).value.trim(),
+                    timeWindow: document.getElementById('slotTime-' + id).value.trim(),
+                    interviewer: document.getElementById('slotInt-' + id).value.trim(),
+                    meetingLink: document.getElementById('slotMeet-' + id).value.trim(),
+                    bookedByCid: document.getElementById('slotAssign-' + id).value
+                };
+                try {
+                    await apiJson('/api/admin/slots/' + id, { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
+                    showToast('Slot updated.');
+                    await loadAndRenderAdmin();
+                } catch (err) { showToast(err.message || 'Slot update failed'); }
+            });
+        });
+
+        container.querySelectorAll('.admin-del-slot-btn').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                await apiJson('/api/admin/slots/' + btn.getAttribute('data-del-slot'), { method: 'DELETE', headers: { 'x-admin-token': adminToken } });
+                showToast('Slot deleted.');
                 await loadAndRenderAdmin();
             });
         });
+
+        container.querySelectorAll('.admin-tfilter-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () { adminTicketFilter = btn.getAttribute('data-tfilter'); renderAdminConsole(); });
+        });
+
         container.querySelectorAll('.admin-reply-btn').forEach(function (btn) {
             btn.addEventListener('click', async function () {
                 var tid = btn.getAttribute('data-tid');
@@ -1528,17 +1798,40 @@
                 await loadAndRenderAdmin();
             });
         });
-        container.querySelectorAll('.admin-tfilter-btn').forEach(function (btn) { btn.addEventListener('click', function () { adminTicketFilter = btn.getAttribute('data-tfilter'); renderAdminConsole(); }); });
-        document.getElementById('adminAddSlotBtn').addEventListener('click', async function () {
-            var slotDate = document.getElementById('newSlotDate').value, slotLabel = document.getElementById('newSlotLabel').value.trim(), timeWindow = document.getElementById('newSlotTime').value.trim(), meetingLink = document.getElementById('newSlotMeet').value.trim();
-            if (!slotDate || !slotLabel || !timeWindow) return showToast('Fill date, label, and time.');
-            await apiJson('/api/admin/slots', { method: 'POST', headers: { 'x-admin-token': adminToken }, body: JSON.stringify({ slotDate: slotDate, slotLabel: slotLabel, timeWindow: timeWindow, meetingLink: meetingLink }) });
-            showToast('Slot added.');
-            await loadAndRenderAdmin();
+
+        container.querySelectorAll('.admin-del-ticket-btn').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                var tid = btn.getAttribute('data-del-ticket');
+                await apiJson('/api/admin/tickets/' + tid, { method: 'DELETE', headers: { 'x-admin-token': adminToken } });
+                showToast('Ticket deleted.');
+                await loadAndRenderAdmin();
+            });
         });
-        container.querySelectorAll('.admin-del-slot-btn').forEach(function (btn) {
-            btn.addEventListener('click', async function () { await apiJson('/api/admin/slots/' + btn.getAttribute('data-del-slot'), { method: 'DELETE', headers: { 'x-admin-token': adminToken } }); showToast('Slot deleted.'); await loadAndRenderAdmin(); });
-        });
+
+        var saveCmsBtn = document.getElementById('adminSaveCmsBtn');
+        if (saveCmsBtn) {
+            saveCmsBtn.addEventListener('click', async function () {
+                var payload = {
+                    brandName: document.getElementById('cmsBrandName').value.trim(),
+                    portalTitle: document.getElementById('cmsPortalTitle').value.trim(),
+                    loginTitle: document.getElementById('cmsLoginTitle').value.trim(),
+                    loginSubtitle: document.getElementById('cmsLoginSubtitle').value.trim(),
+                    announcementBanner: document.getElementById('cmsBanner').value.trim(),
+                    round2Instructions: document.getElementById('cmsRound2Instr').value.trim(),
+                    supportNote: document.getElementById('cmsSupportNote').value.trim(),
+                    footerNote: document.getElementById('cmsFooterNote').value.trim()
+                };
+                try {
+                    var res = await apiJson('/api/admin/portal-settings', { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
+                    if (res && res.settings) {
+                        portalSettings = res.settings;
+                        applyPortalSettings();
+                    }
+                    showToast('Portal content saved & synced!');
+                    await loadAndRenderAdmin();
+                } catch (err) { showToast(err.message || 'Save failed'); }
+            });
+        }
     }
 
     /* ---------------------------------------------------------
@@ -1646,6 +1939,8 @@
         document.getElementById('ragClearBtn').addEventListener('click', function () { if (!activeCandidate) return; activeCandidate.chatHistory = []; saveCandidateRecord(); renderRagMessages(); });
         document.getElementById('ragSendBtn').addEventListener('click', handleRagSend);
         document.getElementById('ragInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); handleRagSend(); } });
+
+        await loadPortalSettings();
 
         var restored = false;
         try {

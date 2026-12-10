@@ -45,8 +45,19 @@ app.get('/', (req, res) => {
     res.status(404).send('Vforever Main Site — Visit /hiring for the Talent & Hiring Portal.');
 });
 
-function mapCandidateRow(row) {
-    return {
+const DEFAULT_PORTAL_SETTINGS = {
+    brandName: 'Vforever',
+    portalTitle: 'Candidate Portal',
+    loginTitle: 'Candidate Sign In',
+    loginSubtitle: 'Sign in with your Candidate ID to track your Round 2 status, book an interview slot, and manage your profile.',
+    announcementBanner: '',
+    round2Instructions: 'Select an available 1-hour slot below. Your meeting link will appear here once confirmed by the Hiring Team.',
+    supportNote: 'Need help with scheduling, documents, or technical setup? Submit a query or complaint below.',
+    footerNote: 'Vforever Talent & Hiring Portal'
+};
+
+function mapCandidateRow(row, includePassword) {
+    const mapped = {
         cid: row.cid,
         fullName: row.full_name,
         role: row.role,
@@ -86,6 +97,10 @@ function mapCandidateRow(row) {
         productManager: row.product_manager || '',
         lastUpdated: row.last_updated ? new Date(row.last_updated).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
     };
+    if (includePassword) {
+        mapped.password = row.password || '';
+    }
+    return mapped;
 }
 
 function mapSlotRow(row) {
@@ -180,7 +195,7 @@ async function initDb() {
             time_window TEXT NOT NULL,
             interviewer TEXT DEFAULT 'Vforever Tech Panel',
             meeting_link TEXT DEFAULT '',
-            booked_by_cid TEXT REFERENCES candidates(cid) ON DELETE SET NULL,
+            booked_by_cid TEXT REFERENCES candidates(cid) ON UPDATE CASCADE ON DELETE SET NULL,
             booked_at TIMESTAMPTZ,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
@@ -189,7 +204,7 @@ async function initDb() {
     await pool.query(`
         CREATE TABLE IF NOT EXISTS tickets (
             id SERIAL PRIMARY KEY,
-            cid TEXT NOT NULL REFERENCES candidates(cid) ON DELETE CASCADE,
+            cid TEXT NOT NULL REFERENCES candidates(cid) ON UPDATE CASCADE ON DELETE CASCADE,
             type TEXT NOT NULL CHECK (type IN ('query', 'complaint')),
             subject TEXT NOT NULL,
             message TEXT NOT NULL,
@@ -200,6 +215,39 @@ async function initDb() {
             updated_at TIMESTAMPTZ DEFAULT NOW()
         );
     `);
+
+    // Ensure ON UPDATE CASCADE on existing foreign keys so Admin CID changes cascade relationally
+    await pool.query(`
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'round2_slots_booked_by_cid_fkey') THEN
+                ALTER TABLE round2_slots DROP CONSTRAINT round2_slots_booked_by_cid_fkey;
+            END IF;
+            ALTER TABLE round2_slots
+                ADD CONSTRAINT round2_slots_booked_by_cid_fkey
+                FOREIGN KEY (booked_by_cid) REFERENCES candidates(cid) ON UPDATE CASCADE ON DELETE SET NULL;
+
+            IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'tickets_cid_fkey') THEN
+                ALTER TABLE tickets DROP CONSTRAINT tickets_cid_fkey;
+            END IF;
+            ALTER TABLE tickets
+                ADD CONSTRAINT tickets_cid_fkey
+                FOREIGN KEY (cid) REFERENCES candidates(cid) ON UPDATE CASCADE ON DELETE CASCADE;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END $$;
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS portal_settings (
+            id INTEGER PRIMARY KEY DEFAULT 1,
+            settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+    `);
+    await pool.query(
+        `INSERT INTO portal_settings (id, settings) VALUES (1, $1::jsonb) ON CONFLICT (id) DO NOTHING`,
+        [JSON.stringify(DEFAULT_PORTAL_SETTINGS)]
+    );
 
     const candCount = await pool.query('SELECT COUNT(*)::int AS cnt FROM candidates');
     if (candCount.rows[0].cnt === 0) {
@@ -262,6 +310,16 @@ app.get('/api/health', async (req, res) => {
         res.json({ ok: true, db: 'neon-postgres' });
     } catch (err) {
         res.status(500).json({ ok: false, error: err.message });
+    }
+});
+
+app.get('/api/portal-settings', async (req, res) => {
+    try {
+        const result = await pool.query('SELECT settings FROM portal_settings WHERE id = 1');
+        const settings = Object.assign({}, DEFAULT_PORTAL_SETTINGS, result.rows[0] ? result.rows[0].settings : {});
+        res.json({ settings });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
 });
 
@@ -514,38 +572,191 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
             JOIN candidates c ON t.cid = c.cid
             ORDER BY t.created_at DESC
         `);
+        const settingsRes = await pool.query(`SELECT settings FROM portal_settings WHERE id = 1`);
+        const portalSettings = Object.assign({}, DEFAULT_PORTAL_SETTINGS, settingsRes.rows[0] ? settingsRes.rows[0].settings : {});
 
         res.json({
-            candidates: candsRes.rows.map(mapCandidateRow),
+            candidates: candsRes.rows.map((r) => mapCandidateRow(r, true)),
             slots: slotsRes.rows.map(mapSlotRow),
-            tickets: ticketsRes.rows.map(mapTicketRow)
+            tickets: ticketsRes.rows.map(mapTicketRow),
+            portalSettings
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });
 
-app.put('/api/admin/candidate/:cid/status', requireAdmin, async (req, res) => {
+app.post('/api/admin/candidates', requireAdmin, async (req, res) => {
     try {
-        const { cid } = req.params;
-        const { round1Status, round2Status, round3Status, offerStatus, adminRemarks, documents, profileStatus, productManager } = req.body || {};
+        const b = req.body || {};
+        const cid = String(b.cid || '').trim();
+        const password = String(b.password || '').trim();
+        const fullName = String(b.fullName || '').trim();
+        const role = String(b.role || 'Full-Stack Engineering Intern').trim();
+
+        if (!cid || !password || !fullName) {
+            return res.status(400).json({ error: 'CID, password, and fullName are required.' });
+        }
+
+        const existing = await pool.query('SELECT cid FROM candidates WHERE cid = $1', [cid]);
+        if (existing.rows.length > 0) {
+            return res.status(409).json({ error: 'Candidate ID already exists.' });
+        }
+
+        const template = SEED_CANDIDATES[0] || {};
+        const calibratedGpa = b.calibratedGpa !== undefined && b.calibratedGpa !== '' ? Number(b.calibratedGpa) : 7.5;
+        const practicalGpa = b.practicalGpa !== undefined && b.practicalGpa !== '' ? Number(b.practicalGpa) : 7.5;
+        const grade = String(b.grade || 'B+').trim();
+
         const result = await pool.query(
+            `INSERT INTO candidates (
+                cid, password, full_name, role, email, phone, city, github, linkedin, portfolio, bio,
+                skills, readiness, avatar_data_url, calibrated_gpa, grade, practical_gpa,
+                top_priorities, round2_focus, parameters, learning_modules,
+                env_checklist, availability_pref, availability_log, completed_modules,
+                sim_baseline, sim_state, chat_history,
+                round1_status, round2_status, round3_status, offer_status,
+                admin_remarks, profile_status, product_manager,
+                round1_completed_at, round2_deadline_at
+            ) VALUES (
+                $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
+                $12,$13,$14,$15,$16,$17,
+                $18,$19,$20,$21,
+                $22,$23,$24,$25,
+                $26,$27,$28,
+                $29,$30,$31,$32,
+                $33,$34,$35,
+                $36,$37
+            ) RETURNING *`,
+            [
+                cid, password, fullName, role,
+                b.email || '', b.phone || '', b.city || '', b.github || '', b.linkedin || '', b.portfolio || '', b.bio || '',
+                JSON.stringify(Array.isArray(b.skills) ? b.skills : []),
+                JSON.stringify(b.readiness || { ideReady: false, gitReady: false, micCamReady: false }),
+                '', calibratedGpa, grade, practicalGpa,
+                JSON.stringify(b.topPriorities || template.topPriorities || []),
+                JSON.stringify(b.round2Focus || template.round2Focus || []),
+                JSON.stringify(b.parameters || template.parameters || []),
+                JSON.stringify(b.learningModules || template.learningModules || []),
+                JSON.stringify({}), JSON.stringify({}), JSON.stringify([]), JSON.stringify([]),
+                JSON.stringify(template.simBaseline || {}), JSON.stringify(template.simBaseline || {}), JSON.stringify([]),
+                b.round1Status || 'Cleared',
+                b.round2Status || 'Yet to Schedule',
+                b.round3Status || 'Upcoming',
+                b.offerStatus || 'Pending',
+                b.adminRemarks || '',
+                b.profileStatus || 'incomplete',
+                b.productManager || '',
+                new Date().toISOString(),
+                b.round2DeadlineAt || '2026-12-14T23:59:59+05:30'
+            ]
+        );
+        res.status(201).json({ candidate: mapCandidateRow(result.rows[0], true) });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+async function handleAdminUpdateCandidate(req, res) {
+    const client = await pool.connect();
+    try {
+        const currentCid = req.params.cid;
+        const b = req.body || {};
+        const newCid = b.newCid !== undefined ? String(b.newCid).trim() : currentCid;
+        if (!newCid) {
+            return res.status(400).json({ error: 'Candidate ID cannot be empty.' });
+        }
+
+        await client.query('BEGIN');
+        if (newCid !== currentCid) {
+            const clash = await client.query('SELECT cid FROM candidates WHERE cid = $1', [newCid]);
+            if (clash.rows.length > 0) {
+                await client.query('ROLLBACK');
+                return res.status(409).json({ error: 'Target Candidate ID already exists.' });
+            }
+        }
+
+        const passwordVal = b.password !== undefined && String(b.password).trim() !== '' ? String(b.password).trim() : null;
+        const result = await client.query(
             `UPDATE candidates SET
-                round1_status = COALESCE($2, round1_status),
-                round2_status = COALESCE($3, round2_status),
-                round3_status = COALESCE($4, round3_status),
-                offer_status = COALESCE($5, offer_status),
-                admin_remarks = COALESCE($6, admin_remarks),
-                documents = COALESCE($7::jsonb, documents),
-                profile_status = COALESCE($8, profile_status),
-                product_manager = COALESCE($9, product_manager),
+                cid = $2,
+                password = COALESCE($3, password),
+                full_name = COALESCE($4, full_name),
+                role = COALESCE($5, role),
+                calibrated_gpa = COALESCE($6, calibrated_gpa),
+                grade = COALESCE($7, grade),
+                practical_gpa = COALESCE($8, practical_gpa),
+                email = COALESCE($9, email),
+                phone = COALESCE($10, phone),
+                city = COALESCE($11, city),
+                github = COALESCE($12, github),
+                linkedin = COALESCE($13, linkedin),
+                portfolio = COALESCE($14, portfolio),
+                bio = COALESCE($15, bio),
+                skills = COALESCE($16::jsonb, skills),
+                round1_status = COALESCE($17, round1_status),
+                round2_status = COALESCE($18, round2_status),
+                round3_status = COALESCE($19, round3_status),
+                offer_status = COALESCE($20, offer_status),
+                admin_remarks = COALESCE($21, admin_remarks),
+                documents = COALESCE($22::jsonb, documents),
+                profile_status = COALESCE($23, profile_status),
+                product_manager = COALESCE($24, product_manager),
+                round2_deadline_at = COALESCE($25::timestamptz, round2_deadline_at),
                 last_updated = NOW()
             WHERE cid = $1
             RETURNING *`,
-            [cid, round1Status, round2Status, round3Status, offerStatus, adminRemarks, documents ? JSON.stringify(documents) : null, profileStatus, productManager]
+            [
+                currentCid,
+                newCid,
+                passwordVal,
+                b.fullName !== undefined ? b.fullName : null,
+                b.role !== undefined ? b.role : null,
+                b.calibratedGpa !== undefined && b.calibratedGpa !== '' ? Number(b.calibratedGpa) : null,
+                b.grade !== undefined ? b.grade : null,
+                b.practicalGpa !== undefined && b.practicalGpa !== '' ? Number(b.practicalGpa) : null,
+                b.email !== undefined ? b.email : null,
+                b.phone !== undefined ? b.phone : null,
+                b.city !== undefined ? b.city : null,
+                b.github !== undefined ? b.github : null,
+                b.linkedin !== undefined ? b.linkedin : null,
+                b.portfolio !== undefined ? b.portfolio : null,
+                b.bio !== undefined ? b.bio : null,
+                Array.isArray(b.skills) ? JSON.stringify(b.skills) : null,
+                b.round1Status !== undefined ? b.round1Status : null,
+                b.round2Status !== undefined ? b.round2Status : null,
+                b.round3Status !== undefined ? b.round3Status : null,
+                b.offerStatus !== undefined ? b.offerStatus : null,
+                b.adminRemarks !== undefined ? b.adminRemarks : null,
+                b.documents ? JSON.stringify(b.documents) : null,
+                b.profileStatus !== undefined ? b.profileStatus : null,
+                b.productManager !== undefined ? b.productManager : null,
+                b.round2DeadlineAt ? b.round2DeadlineAt : null
+            ]
         );
+        if (result.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({ error: 'Candidate not found' });
+        }
+        await client.query('COMMIT');
+        res.json({ candidate: mapCandidateRow(result.rows[0], true) });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
+}
+
+app.put('/api/admin/candidate/:cid/status', requireAdmin, handleAdminUpdateCandidate);
+app.put('/api/admin/candidate/:cid', requireAdmin, handleAdminUpdateCandidate);
+
+app.delete('/api/admin/candidate/:cid', requireAdmin, async (req, res) => {
+    try {
+        const { cid } = req.params;
+        const result = await pool.query('DELETE FROM candidates WHERE cid = $1 RETURNING cid', [cid]);
         if (result.rows.length === 0) return res.status(404).json({ error: 'Candidate not found' });
-        res.json({ candidate: mapCandidateRow(result.rows[0]) });
+        res.json({ deleted: true, cid });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -565,6 +776,69 @@ app.post('/api/admin/slots', requireAdmin, async (req, res) => {
         res.status(201).json({ slot: mapSlotRow(result.rows[0]) });
     } catch (err) {
         res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/admin/slots/:id', requireAdmin, async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const id = Number(req.params.id);
+        const { slotDate, slotLabel, timeWindow, interviewer, meetingLink, bookedByCid } = req.body || {};
+        await client.query('BEGIN');
+
+        let nextBookedCid;
+        if (bookedByCid !== undefined) {
+            const cleaned = String(bookedByCid || '').trim();
+            nextBookedCid = cleaned === '' ? null : cleaned;
+            if (nextBookedCid) {
+                const cand = await client.query('SELECT cid FROM candidates WHERE cid = $1', [nextBookedCid]);
+                if (cand.rows.length === 0) {
+                    await client.query('ROLLBACK');
+                    return res.status(404).json({ error: 'Candidate CID not found for slot assignment.' });
+                }
+                // Release any other slot currently held by this candidate
+                await client.query(`UPDATE round2_slots SET booked_by_cid = NULL, booked_at = NULL WHERE booked_by_cid = $1 AND id <> $2`, [nextBookedCid, id]);
+            }
+        }
+
+        const result = await client.query(
+            `UPDATE round2_slots SET
+                slot_date = COALESCE($2, slot_date),
+                slot_label = COALESCE($3, slot_label),
+                time_window = COALESCE($4, time_window),
+                interviewer = COALESCE($5, interviewer),
+                meeting_link = COALESCE($6, meeting_link),
+                booked_by_cid = CASE WHEN $7::boolean THEN $8 ELSE booked_by_cid END,
+                booked_at = CASE WHEN $7::boolean THEN (CASE WHEN $8 IS NOT NULL THEN NOW() ELSE NULL END) ELSE booked_at END
+            WHERE id = $1
+            RETURNING *`,
+            [
+                id,
+                slotDate !== undefined ? slotDate : null,
+                slotLabel !== undefined ? slotLabel : null,
+                timeWindow !== undefined ? timeWindow : null,
+                interviewer !== undefined ? interviewer : null,
+                meetingLink !== undefined ? meetingLink : null,
+                bookedByCid !== undefined,
+                nextBookedCid || null
+            ]
+        );
+        if (result.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({ error: 'Slot not found' });
+        }
+
+        if (bookedByCid !== undefined && nextBookedCid) {
+            await client.query(`UPDATE candidates SET round2_status = 'Scheduled', last_updated = NOW() WHERE cid = $1`, [nextBookedCid]);
+        }
+
+        await client.query('COMMIT');
+        res.json({ slot: mapSlotRow(result.rows[0]) });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
     }
 });
 
@@ -594,6 +868,42 @@ app.put('/api/admin/tickets/:id', requireAdmin, async (req, res) => {
         );
         if (result.rows.length === 0) return res.status(404).json({ error: 'Ticket not found' });
         res.json({ ticket: mapTicketRow(result.rows[0]) });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete('/api/admin/tickets/:id', requireAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        await pool.query(`DELETE FROM tickets WHERE id = $1`, [id]);
+        res.json({ deleted: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/admin/portal-settings', requireAdmin, async (req, res) => {
+    try {
+        const b = req.body || {};
+        const currentRes = await pool.query('SELECT settings FROM portal_settings WHERE id = 1');
+        const current = Object.assign({}, DEFAULT_PORTAL_SETTINGS, currentRes.rows[0] ? currentRes.rows[0].settings : {});
+        const updated = {
+            brandName: b.brandName !== undefined ? String(b.brandName) : current.brandName,
+            portalTitle: b.portalTitle !== undefined ? String(b.portalTitle) : current.portalTitle,
+            loginTitle: b.loginTitle !== undefined ? String(b.loginTitle) : current.loginTitle,
+            loginSubtitle: b.loginSubtitle !== undefined ? String(b.loginSubtitle) : current.loginSubtitle,
+            announcementBanner: b.announcementBanner !== undefined ? String(b.announcementBanner) : current.announcementBanner,
+            round2Instructions: b.round2Instructions !== undefined ? String(b.round2Instructions) : current.round2Instructions,
+            supportNote: b.supportNote !== undefined ? String(b.supportNote) : current.supportNote,
+            footerNote: b.footerNote !== undefined ? String(b.footerNote) : current.footerNote
+        };
+        await pool.query(
+            `INSERT INTO portal_settings (id, settings, updated_at) VALUES (1, $1::jsonb, NOW())
+             ON CONFLICT (id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = NOW()`,
+            [JSON.stringify(updated)]
+        );
+        res.json({ settings: updated });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

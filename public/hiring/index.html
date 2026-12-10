@@ -241,8 +241,8 @@
             <div class="absolute inset-0 opacity-[0.07]" style="background-image: linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px); background-size: 48px 48px;"></div>
 
             <div class="relative z-10 flex items-center justify-between">
-                <span class="text-lg font-semibold tracking-[-0.03em] text-white">Vforever</span>
-                <span class="text-[11px] font-medium text-neutral-400 border border-neutral-800 px-2.5 py-1 rounded-md">Talent Portal</span>
+                <span id="loginBrandWordmark" class="text-lg font-semibold tracking-[-0.03em] text-white">Vforever</span>
+                <span id="loginPortalBadge" class="text-[11px] font-medium text-neutral-400 border border-neutral-800 px-2.5 py-1 rounded-md">Talent Portal</span>
             </div>
 
             <div class="relative z-10 max-w-md space-y-6">
@@ -284,10 +284,10 @@
             <div class="my-auto w-full max-w-[380px] mx-auto py-10">
                 <div class="mb-7">
                     <div class="text-[11px] font-medium uppercase tracking-widest text-muted mb-1.5">Candidate Access</div>
-                    <h2 class="text-2xl font-semibold tracking-[-0.03em] text-ink">
+                    <h2 id="loginTitleEl" class="text-2xl font-semibold tracking-[-0.03em] text-ink">
                         Sign in to your workspace
                     </h2>
-                    <p class="text-xs text-muted mt-1.5 leading-relaxed">
+                    <p id="loginSubtitleEl" class="text-xs text-muted mt-1.5 leading-relaxed">
                         Enter your assigned Candidate ID and password to continue.
                     </p>
                 </div>
@@ -355,8 +355,8 @@
             <div class="max-w-[1240px] mx-auto px-4 lg:px-8 h-14 flex items-center justify-between gap-4">
                 <!-- Left: Clean Wordmark (No V-Box) -->
                 <div class="flex items-center gap-3 shrink-0">
-                    <span class="text-base font-semibold tracking-[-0.03em] text-ink">Vforever</span>
-                    <span class="hidden sm:inline-block text-[11px] font-medium text-muted border border-line bg-canvas px-2 py-0.5 rounded">Talent</span>
+                    <span id="appBrandWordmark" class="text-base font-semibold tracking-[-0.03em] text-ink">Vforever</span>
+                    <span id="appPortalBadge" class="hidden sm:inline-block text-[11px] font-medium text-muted border border-line bg-canvas px-2 py-0.5 rounded">Talent</span>
                 </div>
 
                 <!-- Center: Segmented Top Navigation (Desktop) -->
@@ -393,6 +393,9 @@
                 </div>
             </div>
         </header>
+
+        <!-- Live Announcement Banner (Controlled by Admin) -->
+        <div id="portalAnnouncementBar" class="hidden bg-ink text-white text-xs px-4 py-2 text-center font-medium"></div>
 
         <!-- Main Content Workspace -->
         <main id="tabContent" class="flex-1 w-full max-w-[1240px] mx-auto px-8 py-6 pb-14"></main>
