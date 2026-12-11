@@ -244,10 +244,33 @@ async function initDb() {
             updated_at TIMESTAMPTZ DEFAULT NOW()
         );
     `);
-    await pool.query(
-        `INSERT INTO portal_settings (id, settings) VALUES (1, $1::jsonb) ON CONFLICT (id) DO NOTHING`,
+    await pool.query(`
+        INSERT INTO portal_settings (id, settings) VALUES (1, $1::jsonb) ON CONFLICT (id) DO NOTHING`,
         [JSON.stringify(DEFAULT_PORTAL_SETTINGS)]
     );
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS pm_alerts (
+            id SERIAL PRIMARY KEY,
+            target_cid TEXT REFERENCES candidates(cid) ON UPDATE CASCADE ON DELETE CASCADE,
+            pm_name TEXT NOT NULL DEFAULT 'Product Manager',
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            is_forced BOOLEAN NOT NULL DEFAULT true,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS pm_alert_responses (
+            id SERIAL PRIMARY KEY,
+            alert_id INTEGER NOT NULL REFERENCES pm_alerts(id) ON DELETE CASCADE,
+            cid TEXT NOT NULL REFERENCES candidates(cid) ON UPDATE CASCADE ON DELETE CASCADE,
+            answer TEXT NOT NULL,
+            responded_at TIMESTAMPTZ DEFAULT NOW(),
+            UNIQUE(alert_id, cid)
+        );
+    `);
 
     const candCount = await pool.query('SELECT COUNT(*)::int AS cnt FROM candidates');
     if (candCount.rows[0].cnt === 0) {
@@ -575,11 +598,47 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
         const settingsRes = await pool.query(`SELECT settings FROM portal_settings WHERE id = 1`);
         const portalSettings = Object.assign({}, DEFAULT_PORTAL_SETTINGS, settingsRes.rows[0] ? settingsRes.rows[0].settings : {});
 
+        const alertsRes = await pool.query(`
+            SELECT a.*, c.full_name AS target_name
+            FROM pm_alerts a
+            LEFT JOIN candidates c ON a.target_cid = c.cid
+            ORDER BY a.created_at DESC
+        `);
+        const responsesRes = await pool.query(`
+            SELECT r.*, c.full_name AS candidate_name
+            FROM pm_alert_responses r
+            JOIN candidates c ON r.cid = c.cid
+            ORDER BY r.responded_at DESC
+        `);
+        const respByAlert = {};
+        for (const r of responsesRes.rows) {
+            if (!respByAlert[r.alert_id]) respByAlert[r.alert_id] = [];
+            respByAlert[r.alert_id].push({
+                id: r.id,
+                cid: r.cid,
+                candidateName: r.candidate_name,
+                answer: r.answer,
+                respondedAt: r.responded_at ? new Date(r.responded_at).toISOString() : null
+            });
+        }
+        const pmAlerts = alertsRes.rows.map((a) => ({
+            id: a.id,
+            targetCid: a.target_cid || null,
+            targetName: a.target_name || null,
+            pmName: a.pm_name,
+            title: a.title,
+            message: a.message,
+            isForced: Boolean(a.is_forced),
+            createdAt: a.created_at ? new Date(a.created_at).toISOString() : null,
+            responses: respByAlert[a.id] || []
+        }));
+
         res.json({
             candidates: candsRes.rows.map((r) => mapCandidateRow(r, true)),
             slots: slotsRes.rows.map(mapSlotRow),
             tickets: ticketsRes.rows.map(mapTicketRow),
-            portalSettings
+            portalSettings,
+            pmAlerts
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -904,6 +963,94 @@ app.put('/api/admin/portal-settings', requireAdmin, async (req, res) => {
             [JSON.stringify(updated)]
         );
         res.json({ settings: updated });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/candidate/:cid/alerts', async (req, res) => {
+    try {
+        const { cid } = req.params;
+        const candRes = await pool.query('SELECT cid, product_manager FROM candidates WHERE cid = $1', [cid]);
+        if (candRes.rows.length === 0) return res.status(404).json({ error: 'Candidate not found' });
+        const assignedPm = candRes.rows[0].product_manager || '';
+
+        const pendingRes = await pool.query(
+            `SELECT a.*
+             FROM pm_alerts a
+             LEFT JOIN pm_alert_responses r ON r.alert_id = a.id AND r.cid = $1
+             WHERE (a.target_cid IS NULL OR a.target_cid = $1)
+               AND r.id IS NULL
+             ORDER BY a.created_at ASC`,
+            [cid]
+        );
+        const alerts = pendingRes.rows.map((a) => ({
+            id: a.id,
+            targetCid: a.target_cid || null,
+            pmName: a.pm_name && a.pm_name !== 'Product Manager' ? a.pm_name : (assignedPm || 'Product Manager'),
+            title: a.title,
+            message: a.message,
+            isForced: Boolean(a.is_forced),
+            createdAt: a.created_at ? new Date(a.created_at).toISOString() : null
+        }));
+        res.json({ alerts });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/alerts/:id/respond', async (req, res) => {
+    try {
+        const alertId = Number(req.params.id);
+        const cid = String(req.body.cid || '').trim();
+        const answer = String(req.body.answer || '').trim();
+        if (!cid || !answer) {
+            return res.status(400).json({ error: 'Candidate ID and answer are required.' });
+        }
+        await pool.query(
+            `INSERT INTO pm_alert_responses (alert_id, cid, answer, responded_at)
+             VALUES ($1, $2, $3, NOW())
+             ON CONFLICT (alert_id, cid) DO UPDATE SET answer = EXCLUDED.answer, responded_at = NOW()`,
+            [alertId, cid, answer]
+        );
+        res.json({ ok: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/admin/alerts', requireAdmin, async (req, res) => {
+    try {
+        const b = req.body || {};
+        const targetCid = b.targetCid && String(b.targetCid).trim() ? String(b.targetCid).trim() : null;
+        const pmName = String(b.pmName || '').trim() || 'Product Manager';
+        const title = String(b.title || '').trim();
+        const message = String(b.message || '').trim();
+        if (!title || !message) {
+            return res.status(400).json({ error: 'Alert title and message are required.' });
+        }
+        if (targetCid) {
+            const exists = await pool.query('SELECT cid FROM candidates WHERE cid = $1', [targetCid]);
+            if (exists.rows.length === 0) {
+                return res.status(404).json({ error: 'Target Candidate ID not found.' });
+            }
+        }
+        const result = await pool.query(
+            `INSERT INTO pm_alerts (target_cid, pm_name, title, message, is_forced)
+             VALUES ($1, $2, $3, $4, true) RETURNING *`,
+            [targetCid, pmName, title, message]
+        );
+        res.status(201).json({ alert: result.rows[0] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete('/api/admin/alerts/:id', requireAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        await pool.query('DELETE FROM pm_alerts WHERE id = $1', [id]);
+        res.json({ deleted: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

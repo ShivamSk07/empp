@@ -26,7 +26,8 @@
     var quizSelected = null;
 
     var adminToken = null;
-    var adminOverview = { candidates: [], slots: [], tickets: [], portalSettings: {} };
+    var adminOverview = { candidates: [], slots: [], tickets: [], portalSettings: {}, pmAlerts: [] };
+    var pendingPmAlerts = [];
     var adminTicketFilter = 'all';
     var adminSubTab = 'candidates';
     var adminSearchQuery = '';
@@ -507,6 +508,39 @@
         window.scrollTo({ top: 0, behavior: 'instant' });
 
         if (showAlerts) openAlertModal();
+        await checkAndShowPendingPmAlerts();
+    }
+
+    async function checkAndShowPendingPmAlerts() {
+        if (!activeCID) return;
+        try {
+            var res = await apiJson('/api/candidate/' + encodeURIComponent(activeCID) + '/alerts');
+            pendingPmAlerts = (res && Array.isArray(res.alerts)) ? res.alerts : [];
+            showNextForcedPmAlert();
+        } catch (e) {}
+    }
+
+    function showNextForcedPmAlert() {
+        var modal = document.getElementById('pmForcedModal');
+        if (!modal) return;
+        if (!pendingPmAlerts.length) {
+            modal.style.display = 'none';
+            return;
+        }
+        var a = pendingPmAlerts[0];
+        var pmLabel = (a.pmName && a.pmName !== 'Product Manager')
+            ? a.pmName + ' (Product Manager)'
+            : 'Product Manager';
+        var senderEl = document.getElementById('pmForcedSender');
+        var titleEl = document.getElementById('pmForcedTitle');
+        var msgEl = document.getElementById('pmForcedMessage');
+        var ansEl = document.getElementById('pmForcedAnswer');
+        if (senderEl) senderEl.textContent = 'Message from ' + pmLabel;
+        if (titleEl) titleEl.textContent = a.title || 'Action Required';
+        if (msgEl) msgEl.textContent = a.message || '';
+        if (ansEl) { ansEl.value = ''; }
+        modal.style.display = 'flex';
+        if (ansEl) setTimeout(function () { ansEl.focus(); }, 50);
     }
 
     async function enterAdminPortal(token) {
@@ -1470,17 +1504,19 @@
         var cands = adminOverview.candidates || [];
         var slots = adminOverview.slots || [];
         var tickets = adminOverview.tickets || [];
+        var pmAlerts = adminOverview.pmAlerts || [];
         var ps = Object.assign({}, portalSettings, adminOverview.portalSettings || {});
         var bookedCount = slots.filter(function (s) { return Boolean(s.bookedByCid); }).length;
 
         var navHtml =
             '<div class="flex flex-wrap items-center justify-between gap-3">' +
-                '<div class="flex flex-wrap gap-1.5 bg-white border border-line rounded-lg p-1">' +
+                '<div class="flex flex-wrap gap-1.5 bg-white border border-line rounded-lg p-1 w-full sm:w-auto">' +
                     [
-                        { id: 'candidates', label: 'Candidates & Access (' + cands.length + ')' },
-                        { id: 'slots', label: 'Interview Slots (' + slots.length + ')' },
-                        { id: 'tickets', label: 'Support Tickets (' + tickets.length + ')' },
-                        { id: 'content', label: 'Portal Content (CMS)' }
+                        { id: 'candidates', label: 'Candidates (' + cands.length + ')' },
+                        { id: 'alerts', label: 'PM Alerts (' + pmAlerts.length + ')' },
+                        { id: 'slots', label: 'Slots (' + slots.length + ')' },
+                        { id: 'tickets', label: 'Tickets (' + tickets.length + ')' },
+                        { id: 'content', label: 'CMS' }
                     ].map(function (t) {
                         var active = adminSubTab === t.id;
                         return '<button type="button" data-admin-tab="' + t.id + '" class="admin-subtab-btn px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ' + (active ? 'bg-ink text-white' : 'text-muted hover:text-ink') + '">' + t.label + '</button>';
@@ -1572,6 +1608,18 @@
                             '<input type="text" id="adminSkills-' + escapeHtml(c.cid) + '" value="' + escapeHtml((c.skills || []).join(', ')) + '" placeholder="Skills (comma-separated)" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
                         '</div>' +
 
+                        '<details class="rounded-lg bg-canvas border border-line p-2.5">' +
+                            '<summary class="text-[11px] font-medium text-ink cursor-pointer select-none">More Profile, Links &amp; Practical GPA</summary>' +
+                            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2.5">' +
+                                '<input type="text" id="adminCity-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.city || '') + '" placeholder="City" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                                '<input type="number" step="0.01" id="adminPracGpa-' + escapeHtml(c.cid) + '" value="' + Number(c.practicalGpa || 0) + '" placeholder="Practical GPA" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                                '<input type="text" id="adminGithub-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.github || '') + '" placeholder="GitHub URL" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                                '<input type="text" id="adminLinkedin-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.linkedin || '') + '" placeholder="LinkedIn URL" class="bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                                '<input type="text" id="adminPortfolio-' + escapeHtml(c.cid) + '" value="' + escapeHtml(c.portfolio || '') + '" placeholder="Portfolio URL" class="sm:col-span-2 bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                                '<textarea id="adminBio-' + escapeHtml(c.cid) + '" rows="2" placeholder="Bio / Summary..." class="sm:col-span-3 bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none">' + escapeHtml(c.bio || '') + '</textarea>' +
+                            '</div>' +
+                        '</details>' +
+
                         (docs.resumeUrl || docs.collegeIdUrl || docs.projectDemoUrl
                             ? '<div class="flex flex-wrap gap-2 text-[11px]">' +
                                   (docs.resumeUrl ? '<a href="' + escapeHtml(docs.resumeUrl) + '" target="_blank" class="px-2.5 py-1 rounded bg-canvas border border-line text-ink hover:underline">Resume</a>' : '') +
@@ -1591,6 +1639,45 @@
             }).join('');
 
             bodyHtml = addCandFormHtml + searchHtml + (candCardsHtml || '<div class="e-card p-6 text-center text-xs text-muted">No matching candidates found.</div>');
+        } else if (adminSubTab === 'alerts') {
+            var candTargetOpts = '<option value="">All Candidates (Broadcast)</option>' + cands.map(function (c) {
+                return '<option value="' + escapeHtml(c.cid) + '">' + escapeHtml(c.fullName) + ' (CID ' + escapeHtml(c.cid) + ')' + (c.productManager ? ' — PM: ' + escapeHtml(c.productManager) : '') + '</option>';
+            }).join('');
+            bodyHtml =
+                '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
+                    '<div class="lg:col-span-5">' +
+                        '<div class="e-card p-4 sm:p-5 space-y-3">' +
+                            '<div><h2 class="text-sm font-semibold text-ink">Send Forced PM Alert</h2><p class="text-[11px] text-muted mt-0.5">Employee/Candidate ke screen par Product Manager ki taraf se forced popup dikhega — bina answer diye band nahi hoga.</p></div>' +
+                            '<div><label class="block text-[11px] font-medium text-muted mb-1">Target Candidate</label><select id="pmAlertTarget" class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs bg-white outline-none">' + candTargetOpts + '</select></div>' +
+                            '<div><label class="block text-[11px] font-medium text-muted mb-1">Product Manager Name</label><input id="pmAlertSender" type="text" value="Product Manager" placeholder="e.g. Rohan Mehta" class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" /></div>' +
+                            '<div><label class="block text-[11px] font-medium text-muted mb-1">Alert Title</label><input id="pmAlertTitle" type="text" placeholder="e.g. Confirm your Round 2 Availability" class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none" /></div>' +
+                            '<div><label class="block text-[11px] font-medium text-muted mb-1">Message / Question for Employee</label><textarea id="pmAlertMessage" rows="3" placeholder="Write the mandatory question or instruction..." class="w-full border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs outline-none"></textarea></div>' +
+                            '<button type="button" id="adminSendAlertBtn" class="w-full py-2 rounded-lg bg-ink text-white text-xs font-medium cursor-pointer">Send Forced PM Alert</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="lg:col-span-7 space-y-3">' +
+                        (pmAlerts.length ? pmAlerts.map(function (a) {
+                            var targetLabel = a.targetCid ? (escapeHtml(a.targetName || a.targetCid) + ' (' + escapeHtml(a.targetCid) + ')') : 'All Candidates';
+                            var respHtml = a.responses && a.responses.length
+                                ? '<div class="space-y-1.5 pt-2 border-t border-line">' +
+                                      '<div class="text-[10px] font-semibold uppercase text-emerald-700">Responses (' + a.responses.length + ')</div>' +
+                                      a.responses.map(function (r) {
+                                          var dt = r.respondedAt ? new Date(r.respondedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+                                          return '<div class="p-2.5 rounded-lg bg-canvas border border-line text-xs"><div class="flex justify-between gap-2"><span class="font-semibold text-ink">' + escapeHtml(r.candidateName) + ' (' + escapeHtml(r.cid) + ')</span><span class="text-[10px] text-muted">' + escapeHtml(dt) + '</span></div><p class="text-muted mt-1">' + escapeHtml(r.answer) + '</p></div>';
+                                      }).join('') +
+                                  '</div>'
+                                : '<div class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">Pending response from candidate(s)</div>';
+                            return '<div class="e-card p-4 space-y-2.5">' +
+                                '<div class="flex items-start justify-between gap-2">' +
+                                    '<div><div class="text-[11px] text-muted">From: <strong class="text-ink">' + escapeHtml(a.pmName) + '</strong> &middot; To: <strong class="text-ink">' + targetLabel + '</strong></div><div class="text-xs font-semibold text-ink mt-0.5">' + escapeHtml(a.title) + '</div></div>' +
+                                    '<button type="button" data-del-alert="' + a.id + '" class="admin-del-alert-btn px-2 py-0.5 rounded border border-red-200 bg-red-50 text-red-700 text-[11px] cursor-pointer">Delete</button>' +
+                                '</div>' +
+                                '<p class="text-xs text-muted whitespace-pre-wrap">' + escapeHtml(a.message) + '</p>' +
+                                respHtml +
+                            '</div>';
+                        }).join('') : '<div class="e-card p-6 text-center text-xs text-muted">No PM alerts sent yet.</div>') +
+                    '</div>' +
+                '</div>';
         } else if (adminSubTab === 'slots') {
             bodyHtml =
                 '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
@@ -1717,6 +1804,12 @@
                     grade: document.getElementById('adminGrade-' + cid).value.trim(),
                     email: document.getElementById('adminEmail-' + cid).value.trim(),
                     phone: document.getElementById('adminPhone-' + cid).value.trim(),
+                    city: document.getElementById('adminCity-' + cid).value.trim(),
+                    practicalGpa: document.getElementById('adminPracGpa-' + cid).value,
+                    github: document.getElementById('adminGithub-' + cid).value.trim(),
+                    linkedin: document.getElementById('adminLinkedin-' + cid).value.trim(),
+                    portfolio: document.getElementById('adminPortfolio-' + cid).value.trim(),
+                    bio: document.getElementById('adminBio-' + cid).value.trim(),
                     skills: skillsArr,
                     adminRemarks: document.getElementById('adminRemarks-' + cid).value.trim(),
                     profileStatus: document.getElementById('adminProfStatus-' + cid).value,
@@ -1804,6 +1897,50 @@
                 var tid = btn.getAttribute('data-del-ticket');
                 await apiJson('/api/admin/tickets/' + tid, { method: 'DELETE', headers: { 'x-admin-token': adminToken } });
                 showToast('Ticket deleted.');
+                await loadAndRenderAdmin();
+            });
+        });
+
+        var pmTargetEl = document.getElementById('pmAlertTarget');
+        if (pmTargetEl) {
+            pmTargetEl.addEventListener('change', function () {
+                var selCid = pmTargetEl.value;
+                var senderInput = document.getElementById('pmAlertSender');
+                if (!senderInput) return;
+                var candObj = cands.find(function (x) { return x.cid === selCid; });
+                if (candObj && candObj.productManager) {
+                    senderInput.value = candObj.productManager;
+                } else {
+                    senderInput.value = 'Product Manager';
+                }
+            });
+        }
+
+        var sendAlertBtn = document.getElementById('adminSendAlertBtn');
+        if (sendAlertBtn) {
+            sendAlertBtn.addEventListener('click', async function () {
+                var targetCid = document.getElementById('pmAlertTarget').value;
+                var pmName = document.getElementById('pmAlertSender').value.trim() || 'Product Manager';
+                var title = document.getElementById('pmAlertTitle').value.trim();
+                var message = document.getElementById('pmAlertMessage').value.trim();
+                if (!title || !message) return showToast('Title aur Message zaroori hai.');
+                try {
+                    await apiJson('/api/admin/alerts', {
+                        method: 'POST',
+                        headers: { 'x-admin-token': adminToken },
+                        body: JSON.stringify({ targetCid: targetCid || null, pmName: pmName, title: title, message: message })
+                    });
+                    showToast('Forced PM Alert sent!');
+                    await loadAndRenderAdmin();
+                } catch (err) { showToast(err.message || 'Failed to send alert'); }
+            });
+        }
+
+        container.querySelectorAll('.admin-del-alert-btn').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                var aid = btn.getAttribute('data-del-alert');
+                await apiJson('/api/admin/alerts/' + aid, { method: 'DELETE', headers: { 'x-admin-token': adminToken } });
+                showToast('Alert deleted.');
                 await loadAndRenderAdmin();
             });
         });
@@ -1939,6 +2076,35 @@
         document.getElementById('ragClearBtn').addEventListener('click', function () { if (!activeCandidate) return; activeCandidate.chatHistory = []; saveCandidateRecord(); renderRagMessages(); });
         document.getElementById('ragSendBtn').addEventListener('click', handleRagSend);
         document.getElementById('ragInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); handleRagSend(); } });
+
+        var pmSubmitBtn = document.getElementById('pmForcedSubmitBtn');
+        if (pmSubmitBtn) {
+            pmSubmitBtn.addEventListener('click', async function () {
+                if (!pendingPmAlerts.length || !activeCID) return;
+                var ansEl = document.getElementById('pmForcedAnswer');
+                var answer = ansEl ? ansEl.value.trim() : '';
+                if (!answer) {
+                    showToast('Please enter your response to continue.');
+                    if (ansEl) ansEl.focus();
+                    return;
+                }
+                var currentAlert = pendingPmAlerts[0];
+                pmSubmitBtn.disabled = true;
+                try {
+                    await apiJson('/api/alerts/' + currentAlert.id + '/respond', {
+                        method: 'POST',
+                        body: JSON.stringify({ cid: activeCID, answer: answer })
+                    });
+                    pendingPmAlerts.shift();
+                    showToast('Response sent to your Product Manager.');
+                    showNextForcedPmAlert();
+                } catch (err) {
+                    showToast(err.message || 'Failed to submit response.');
+                } finally {
+                    pmSubmitBtn.disabled = false;
+                }
+            });
+        }
 
         await loadPortalSettings();
 

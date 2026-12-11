@@ -49,12 +49,8 @@
             border-radius: 12px;
         }
 
-        #desktopOnlyGate { display: flex; }
-        #desktopWorkspaceRoot { display: none; }
-        @media (min-width: 1024px) {
-            #desktopOnlyGate { display: none !important; }
-            #desktopWorkspaceRoot { display: block; }
-        }
+        #desktopOnlyGate { display: none !important; }
+        #desktopWorkspaceRoot { display: block; }
 
         #loginScreen { display: flex; }
         #appShell { display: none; }
@@ -89,9 +85,15 @@
 
         #assistantFab {
             position: fixed;
-            bottom: 24px;
-            right: 24px;
+            bottom: 76px;
+            right: 16px;
             z-index: 105;
+        }
+        @media (min-width: 1024px) {
+            #assistantFab {
+                bottom: 24px;
+                right: 24px;
+            }
         }
 
         #assistantBackdrop {
@@ -398,7 +400,19 @@
         <div id="portalAnnouncementBar" class="hidden bg-ink text-white text-xs px-4 py-2 text-center font-medium"></div>
 
         <!-- Main Content Workspace -->
-        <main id="tabContent" class="flex-1 w-full max-w-[1240px] mx-auto px-8 py-6 pb-14"></main>
+        <main id="tabContent" class="flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-14"></main>
+
+        <!-- Mobile Bottom Navigation (< 1024px) -->
+        <nav id="fixedBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-line px-1.5 py-1.5 pb-[calc(6px+env(safe-area-inset-bottom,0px))]" aria-label="Mobile navigation">
+            <div class="grid grid-cols-6 gap-1">
+                <button type="button" data-tab="journey" class="nav-tab mobile-nav-item active flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Home</button>
+                <button type="button" data-tab="report" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Score</button>
+                <button type="button" data-tab="round2" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Slots</button>
+                <button type="button" data-tab="growth" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Prep</button>
+                <button type="button" data-tab="profile" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Vault</button>
+                <button type="button" data-tab="support" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Help</button>
+            </div>
+        </nav>
 
         <button type="button" id="assistantFab" class="bg-ink hover:bg-neutral-800 text-white rounded-full shadow-md px-4 py-2 text-xs font-medium cursor-pointer">
             Ask Assistant
@@ -443,7 +457,7 @@
                 </div>
             </div>
         </header>
-        <main id="adminContent" class="flex-1 w-full max-w-[1240px] mx-auto px-4 lg:px-8 py-6 space-y-6"></main>
+        <main id="adminContent" class="flex-1 w-full max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5"></main>
     </div>
 
 </div>
@@ -495,6 +509,32 @@
 </div>
 
 <!-- Floating Toast -->
+<!-- Forced Product Manager Alert Modal (Cannot be dismissed without answering) -->
+<div id="pmForcedModal" style="display: none;" class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-[3px]">
+    <div class="w-full max-w-md bg-white border border-line rounded-xl shadow-2xl overflow-hidden">
+        <div class="px-5 py-4 bg-ink text-white flex items-center justify-between gap-2">
+            <div>
+                <div class="text-[10px] font-semibold uppercase tracking-widest text-neutral-300">Mandatory Action Required</div>
+                <h3 id="pmForcedSender" class="text-sm font-semibold mt-0.5">Message from Product Manager</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-white/15 text-[10px] font-medium">PM Alert</span>
+        </div>
+        <div class="p-5 space-y-4">
+            <div class="space-y-1.5">
+                <div id="pmForcedTitle" class="text-sm font-semibold text-ink"></div>
+                <p id="pmForcedMessage" class="text-xs text-muted leading-relaxed whitespace-pre-wrap"></p>
+            </div>
+            <div class="space-y-1.5">
+                <label for="pmForcedAnswer" class="block text-xs font-medium text-ink">Your Response <span class="text-red-600">*</span></label>
+                <textarea id="pmForcedAnswer" rows="3" placeholder="Type your response to your Product Manager..." class="w-full bg-canvas border border-neutral-300 focus:bg-white focus:border-ink rounded-lg p-2.5 text-xs text-ink outline-none"></textarea>
+            </div>
+            <button type="button" id="pmForcedSubmitBtn" class="w-full py-2.5 px-4 rounded-lg bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">
+                Submit Response &amp; Continue
+            </button>
+        </div>
+    </div>
+</div>
+
 <div id="toastContainer" class="toast-hidden">
     <div class="bg-ink text-white px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2.5">
         <span id="toastMessage" class="text-xs font-medium leading-snug">Saved.</span>
