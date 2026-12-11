@@ -10,11 +10,6 @@
   external_node_modules = ["pg", "pg-native"]
 
 [[redirects]]
-  from = "/"
-  to = "/hiring/index.html"
-  status = 200
-
-[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/api/:splat"
   status = 200
