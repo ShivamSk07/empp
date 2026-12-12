@@ -301,14 +301,21 @@
         return 'bg-neutral-100 text-neutral-600 border-neutral-200';
     }
 
+    function isScheduleActiveOrDone(c, iv) {
+        if (iv && iv.status && iv.status !== 'cancelled') return true;
+        var r2 = String((c && c.round2Status) || '').toLowerCase();
+        return r2 === 'scheduled' || r2 === 'cleared' || r2 === 'under review';
+    }
+
     function updateAlertBadge() {
         var badge = document.getElementById('headerAlertCount');
         if (!badge || !activeCandidate) return;
         var comp = getProfileCompleteness(activeCandidate);
         var count = 0;
-        if (!activeInterview || activeInterview.status === 'cancelled') count++;
-        if (!comp.isComplete) count++;
-        if (candidateTickets.some(function (t) { return Boolean(t.adminReply); })) count++;
+        if (!isScheduleActiveOrDone(activeCandidate, activeInterview)) count++;
+        if (!comp.isComplete || activeCandidate.profileStatus === 'changes_requested') count++;
+        if (activeCandidate.adminRemarks) count++;
+        if (candidateTickets.some(function (t) { return Boolean(t.adminReply) || (t.messages && t.messages.some(function (m) { return m.senderRole === 'admin'; })); })) count++;
         if (count > 0) {
             badge.textContent = String(count);
             badge.classList.remove('hidden');
@@ -406,49 +413,87 @@
         var c = activeCandidate;
         var comp = getProfileCompleteness(c);
         var parts = getDeadlineParts(c.round2DeadlineAt);
-        var repliedTickets = candidateTickets.filter(function (t) { return Boolean(t.adminReply); });
+        var iv = activeInterview && activeInterview.status !== 'cancelled' ? activeInterview : null;
+        var hasSched = isScheduleActiveOrDone(c, iv);
+        var meetHref = iv ? normalizeExternalUrl(iv.meetingLink) : '';
+        var repliedTickets = candidateTickets.filter(function (t) {
+            return Boolean(t.adminReply) || (t.messages && t.messages.some(function (m) { return m.senderRole === 'admin'; }));
+        });
 
-        var html =
-            '<div class="p-4 rounded-lg border border-line bg-canvas space-y-2.5">' +
-                '<div class="flex items-center justify-between gap-2">' +
-                    '<span class="text-[11px] font-semibold text-ink">Round 2 Window (12 Days from 2 Dec)</span>' +
-                    '<span class="text-[10px] font-medium px-2 py-0.5 rounded border ' + getStatusBadgeClass(c.round2Status) + '">' + escapeHtml(c.round2Status) + '</span>' +
-                '</div>' +
+        var schedCardBody = '';
+        if (iv) {
+            var isConf = iv.status === 'confirmed' || iv.status === 'rescheduled';
+            schedCardBody =
                 '<p class="text-xs text-muted leading-relaxed">' +
-                    (activeInterview && activeInterview.status !== 'cancelled'
-                        ? 'Your Round 2 session (' + escapeHtml(activeInterview.status.replace('_', ' ')) + ') is set for <strong class="text-ink">' + escapeHtml(activeInterview.scheduledDate) + '</strong> at <strong class="text-ink">' + escapeHtml(activeInterview.scheduledTime) + '</strong>.'
-                        : 'Round 1 cleared on 2 Dec 2026. Pick your preferred date &amp; time in Schedule.') +
+                    (isConf
+                        ? 'Your Round 2 interview is <strong class="text-emerald-600 font-semibold">Confirmed</strong> for <strong class="text-ink">' + escapeHtml(formatNiceDate(iv.scheduledDate)) + '</strong> at <strong class="text-ink">' + escapeHtml(iv.scheduledTime) + ' IST</strong>.'
+                        : 'Your preferred slot (<strong class="text-ink">' + escapeHtml(formatNiceDate(iv.scheduledDate)) + ' · ' + escapeHtml(iv.scheduledTime) + '</strong>) is <strong class="text-amber-600 font-semibold">Under Admin Review</strong>.') +
                 '</p>' +
-                '<div class="flex items-center justify-between bg-white border border-line rounded-md px-3 py-2">' +
-                    '<span class="text-[11px] text-muted">Time remaining</span>' +
+                (isConf && meetHref
+                    ? '<button type="button" id="alertJoinMeetBtn" data-meet-url="' + escapeHtml(meetHref) + '" class="w-full py-2.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Join Google Meet &rarr;</button>'
+                    : '<button type="button" id="alertGoRound2Btn" class="w-full py-2 px-3 rounded-lg bg-surface hover:bg-neutral-100 border border-line text-xs font-medium text-ink cursor-pointer">View Schedule</button>');
+        } else if (hasSched) {
+            schedCardBody = '<p class="text-xs text-emerald-600 font-medium">Round 2 status: ' + escapeHtml(c.round2Status) + '.</p>';
+        } else {
+            schedCardBody =
+                '<p class="text-xs text-muted leading-relaxed">Round 1 status: <strong class="text-ink">' + escapeHtml(c.round1Status) + '</strong>. Pick your preferred date &amp; time on the calendar.</p>' +
+                '<div class="flex items-center justify-between bg-surface border border-line rounded-lg px-3 py-2">' +
+                    '<span class="text-[11px] text-muted">Schedule Deadline</span>' +
                     '<span class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</span>' +
                 '</div>' +
-                (!activeInterview || activeInterview.status === 'cancelled' ? '<button type="button" id="alertGoRound2Btn" class="w-full py-2 px-3 rounded-lg bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">Open Schedule</button>' : '') +
+                '<button type="button" id="alertGoRound2Btn" class="w-full py-2.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Pick Date &amp; Time &rarr;</button>';
+        }
+
+        var html =
+            '<div class="p-4 rounded-xl border border-line bg-canvas space-y-3">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                    '<span class="text-xs font-semibold text-ink">Round 2 Interview</span>' +
+                    '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStatusBadgeClass(c.round2Status) + '">' + escapeHtml(c.round2Status) + '</span>' +
+                '</div>' +
+                schedCardBody +
             '</div>' +
 
-            '<div class="p-4 rounded-lg border border-line bg-canvas space-y-2">' +
+            (c.adminRemarks
+                ? '<div class="p-4 rounded-xl border border-l-[3px] border-line border-l-[var(--brand)] bg-canvas space-y-1">' +
+                      '<div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Hiring Team Note</div>' +
+                      '<p class="text-xs text-ink leading-relaxed">' + escapeHtml(c.adminRemarks) + '</p>' +
+                  '</div>'
+                : '') +
+
+            '<div class="p-4 rounded-xl border border-line bg-canvas space-y-2.5">' +
                 '<div class="flex items-center justify-between gap-2">' +
-                    '<span class="text-[11px] font-semibold text-ink">Vault &amp; Profile Completeness</span>' +
-                    '<span class="text-xs font-semibold tabular-nums text-ink">' + comp.pct + '%</span>' +
+                    '<span class="text-xs font-semibold text-ink">Profile &amp; Document Vault</span>' +
+                    '<span class="text-xs font-bold tabular-nums text-ink">' + comp.pct + '%</span>' +
                 '</div>' +
+                '<div class="w-full h-1.5 rounded-full bg-surface overflow-hidden"><div class="h-full rounded-full bg-ink" style="width:' + comp.pct + '%"></div></div>' +
                 (comp.isComplete
-                    ? '<p class="text-xs text-emerald-700">Your profile and documents are 100% complete.</p>'
+                    ? '<p class="text-xs text-emerald-600 font-medium">Profile &amp; documents complete (' + escapeHtml((c.profileStatus || 'incomplete').replace('_', ' ')) + ').</p>'
                     : '<p class="text-xs text-muted leading-relaxed">Missing: <strong class="text-ink">' + escapeHtml(comp.missing.join(', ')) + '</strong>.</p>' +
-                      '<button type="button" id="alertGoProfileBtn" class="w-full py-2 px-3 rounded-lg bg-white hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">Complete Vault &amp; Profile</button>') +
+                      '<button type="button" id="alertGoProfileBtn" class="w-full py-2 px-3 rounded-lg bg-surface hover:bg-neutral-100 border border-line text-xs font-medium text-ink cursor-pointer">Complete Profile &amp; Vault</button>') +
             '</div>';
+
+        if (c.offerStatus && c.offerStatus.toLowerCase() === 'offered') {
+            html +=
+                '<div class="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 space-y-1">' +
+                    '<div class="text-xs font-semibold text-emerald-600">Offer Status: Offered</div>' +
+                    '<p class="text-xs text-ink">Congratulations! Check your Overview &amp; Help Desk for onboarding steps.</p>' +
+                '</div>';
+        }
 
         if (repliedTickets.length > 0) {
             html +=
-                '<div class="p-4 rounded-lg border border-line bg-canvas space-y-2">' +
-                    '<div class="text-[11px] font-semibold text-ink">Hiring Team Updates (' + repliedTickets.length + ')</div>' +
-                    '<p class="text-xs text-muted">Response received for: <strong class="text-ink">' + escapeHtml(repliedTickets[0].subject) + '</strong></p>' +
-                    '<button type="button" id="alertGoSupportBtn" class="w-full py-2 px-3 rounded-lg bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">Open Help Desk</button>' +
+                '<div class="p-4 rounded-xl border border-line bg-canvas space-y-2">' +
+                    '<div class="text-xs font-semibold text-ink">Help Desk Updates (' + repliedTickets.length + ')</div>' +
+                    '<p class="text-xs text-muted">Latest reply on: <strong class="text-ink">' + escapeHtml(repliedTickets[0].subject) + '</strong></p>' +
+                    '<button type="button" id="alertGoSupportBtn" class="w-full py-2 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Open Help Desk &rarr;</button>' +
                 '</div>';
         }
 
         body.innerHTML = html;
         modal.style.display = 'flex';
 
+        var jMeetBtn = document.getElementById('alertJoinMeetBtn');
+        if (jMeetBtn) jMeetBtn.addEventListener('click', function () { playUiSound('book'); window.open(jMeetBtn.getAttribute('data-meet-url'), '_blank', 'noopener,noreferrer'); });
         var r2Btn = document.getElementById('alertGoRound2Btn');
         if (r2Btn) r2Btn.addEventListener('click', function () { closeAlertModal(); switchTab('round2'); });
         var profBtn = document.getElementById('alertGoProfileBtn');
@@ -727,20 +772,21 @@
                     '</div>' +
                     '<div class="mt-3 flex items-center justify-between gap-2">' +
                         '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStatusBadgeClass(st.status) + '">' + escapeHtml(st.status) + '</span>' +
-                        '<div class="w-16 h-1.5 rounded-full bg-canvas overflow-hidden"><div class="h-full rounded-full ' + (st.done ? 'bg-emerald-500 w-full' : 'bg-indigo-500/60 w-1/3') + '"></div></div>' +
+                        '<div class="w-16 h-1.5 rounded-full bg-canvas overflow-hidden"><div class="h-full rounded-full ' + (st.done ? 'bg-emerald-500 w-full' : 'bg-ink/40 w-1/3') + '"></div></div>' +
                     '</div>' +
                 '</div>'
             );
         }).join('');
 
+        var hasSched = isScheduleActiveOrDone(c, booked);
         var activityItems = [
-            { dot: 'bg-emerald-500', title: 'Round 1 Evaluation Cleared', time: '2 Dec 2026', desc: 'Calibrated GPA ' + c.calibratedGpa.toFixed(3) + '/10 (Grade ' + c.grade + ')' },
+            { title: 'Round 1: ' + c.round1Status, time: 'Stage 01', desc: 'Score ' + c.calibratedGpa.toFixed(3) + '/10 (Grade ' + c.grade + ')' },
             booked
-                ? { dot: booked.status === 'confirmed' || booked.status === 'rescheduled' ? 'bg-indigo-500' : 'bg-amber-500', title: booked.status === 'confirmed' || booked.status === 'rescheduled' ? 'Round 2 Confirmed' : 'Round 2 Under Review', time: booked.scheduledDate, desc: booked.scheduledTime + ' · ' + (booked.interviewer || 'Vforever Tech Panel') }
-                : { dot: 'bg-amber-500', title: 'Round 2 Schedule Pending', time: 'Due 14 Dec', desc: 'Pick your date & time in the Schedule tab' },
+                ? { title: booked.status === 'confirmed' || booked.status === 'rescheduled' ? 'Round 2 Confirmed' : 'Round 2 Under Review', time: booked.scheduledDate, desc: booked.scheduledTime + ' · ' + (booked.interviewer || 'Vforever Tech Panel') }
+                : { title: 'Round 2 Schedule Pending', time: 'Action Needed', desc: 'Pick your date & time in the Schedule tab' },
             repliedTickets.length
-                ? { dot: 'bg-sky-500', title: 'Hiring Team Replied', time: 'Support', desc: repliedTickets[0].subject + (repliedTickets[0].adminReply ? ': ' + repliedTickets[0].adminReply : '') }
-                : { dot: 'bg-violet-500', title: 'Profile & Vault Status', time: comp.pct + '%', desc: comp.isComplete ? 'All profile & document links verified' : 'Missing: ' + comp.missing.slice(0, 2).join(', ') }
+                ? { title: 'Hiring Team Replied', time: 'Support', desc: repliedTickets[0].subject + (repliedTickets[0].adminReply ? ': ' + repliedTickets[0].adminReply : '') }
+                : { title: 'Profile & Vault Status', time: comp.pct + '%', desc: comp.isComplete ? 'All profile & document links verified' : 'Missing: ' + comp.missing.slice(0, 2).join(', ') }
         ];
 
         container.innerHTML =
@@ -773,10 +819,9 @@
                             '</div>' +
                         '</div>' +
                         '<div class="flex flex-col gap-2">' +
-                            '<div class="px-3.5 py-1.5 rounded-lg bg-canvas border border-line flex items-center justify-between gap-3">' +
-                                '<span class="text-[10px] text-muted">Window</span>' +
-                                '<span class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</span>' +
-                            '</div>' +
+                            (!hasSched
+                                ? '<div class="px-3.5 py-1.5 rounded-lg bg-canvas border border-line flex items-center justify-between gap-3"><span class="text-[10px] text-muted">Window</span><span class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</span></div>'
+                                : '<div class="px-3.5 py-1.5 rounded-lg bg-canvas border border-line flex items-center justify-between gap-3"><span class="text-[10px] text-muted">Schedule</span><span class="text-xs font-semibold text-emerald-600">' + escapeHtml(booked ? booked.status.replace('_', ' ') : c.round2Status) + '</span></div>') +
                             '<button type="button" id="homeBookBtn" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold shadow-sm cursor-pointer">' + (!booked ? 'Schedule Interview &rarr;' : 'View Schedule &rarr;') + '</button>' +
                         '</div>' +
                     '</div>' +
@@ -1124,10 +1169,9 @@
                         '</div>' +
                         '<p class="text-xs text-muted mt-1">' + escapeHtml(portalSettings.round2Instructions || 'Choose your preferred date and time below. Your request goes to Admin for confirmation.') + '</p>' +
                     '</div>' +
-                    '<div class="px-3.5 py-2 rounded-xl bg-canvas border border-line shrink-0">' +
-                        '<div class="text-[10px] text-muted">Window Remaining</div>' +
-                        '<div class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</div>' +
-                    '</div>' +
+                    (!isScheduleActiveOrDone(c, iv)
+                        ? '<div class="px-3.5 py-2 rounded-xl bg-canvas border border-line shrink-0"><div class="text-[10px] text-muted">Window Remaining</div><div class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</div></div>'
+                        : '<div class="px-3.5 py-2 rounded-xl bg-canvas border border-line shrink-0"><div class="text-[10px] text-muted">Schedule Status</div><div class="text-xs font-semibold text-emerald-600 capitalize">' + escapeHtml(iv ? iv.status.replace('_', ' ') : c.round2Status) + '</div></div>') +
                 '</div>' +
 
                 statusBannerHtml +
