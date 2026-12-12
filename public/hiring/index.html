@@ -26,7 +26,8 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif']
                     },
                     colors: {
                         canvas: 'var(--bg-canvas)',
@@ -34,7 +35,8 @@
                         line: 'var(--border-line)',
                         ink: 'var(--text-ink)',
                         muted: 'var(--text-muted)',
-                        subtle: 'var(--text-subtle)'
+                        subtle: 'var(--text-subtle)',
+                        brand: 'var(--brand)'
                     }
                 }
             }
@@ -43,26 +45,28 @@
 
     <style>
         :root {
-            --bg-canvas: #F8FAFC;
+            --bg-canvas: #F5F7FB;
             --bg-surface: #FFFFFF;
-            --bg-elevated: #F1F5F9;
+            --bg-elevated: #F1F4F9;
             --border-line: #E2E8F0;
             --text-ink: #0F172A;
             --text-muted: #64748B;
             --text-subtle: #94A3B8;
-            --accent-bg: #0F172A;
-            --accent-fg: #FFFFFF;
+            --brand: #4F46E5;
+            --brand-2: #7C3AED;
+            --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
         }
         html.dark {
-            --bg-canvas: #0B0D10;
-            --bg-surface: #13161B;
-            --bg-elevated: #1A1E25;
-            --border-line: #232832;
+            --bg-canvas: #090B10;
+            --bg-surface: #11151E;
+            --bg-elevated: #181D29;
+            --border-line: rgba(255, 255, 255, 0.08);
             --text-ink: #F1F5F9;
             --text-muted: #94A3B8;
             --text-subtle: #64748B;
-            --accent-bg: #F1F5F9;
-            --accent-fg: #0B0D10;
+            --brand: #6366F1;
+            --brand-2: #8B5CF6;
+            --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.55);
         }
 
         * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
@@ -76,16 +80,33 @@
             overflow-x: hidden;
             -webkit-font-smoothing: antialiased;
         }
+        h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
         .tabular-nums { font-variant-numeric: tabular-nums; }
         .e-card {
             background-color: var(--bg-surface);
             border: 1px solid var(--border-line);
             border-radius: 16px;
+            box-shadow: var(--shadow-card);
+        }
+        .brand-grad {
+            background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+        }
+        .hero-mesh {
+            background:
+                radial-gradient(600px circle at 0% 0%, rgba(79, 70, 229, 0.09), transparent 55%),
+                radial-gradient(500px circle at 100% 0%, rgba(16, 185, 129, 0.07), transparent 55%),
+                var(--bg-surface);
+        }
+        html.dark .hero-mesh {
+            background:
+                radial-gradient(600px circle at 0% 0%, rgba(99, 102, 241, 0.16), transparent 55%),
+                radial-gradient(500px circle at 100% 0%, rgba(16, 185, 129, 0.1), transparent 55%),
+                var(--bg-surface);
         }
 
         /* Dark mode compatibility overrides for dynamic utility classes */
         html.dark .bg-white { background-color: var(--bg-surface) !important; }
-        html.dark .bg-white\/85, html.dark .bg-white\/95 { background-color: rgba(19, 22, 27, 0.92) !important; }
+        html.dark .bg-white\/85, html.dark .bg-white\/95 { background-color: rgba(17, 21, 30, 0.9) !important; }
         html.dark .bg-neutral-50, html.dark .bg-neutral-100 { background-color: var(--bg-elevated) !important; }
         html.dark .border-neutral-300, html.dark .border-neutral-200 { border-color: var(--border-line) !important; }
         html.dark .text-neutral-700, html.dark .text-neutral-800, html.dark .text-neutral-900 { color: var(--text-ink) !important; }
@@ -95,12 +116,16 @@
             color: var(--text-ink);
             border-color: var(--border-line);
         }
-        html.dark .bg-ink {
-            background-color: #F1F5F9 !important;
-            color: #0B0D10 !important;
+        .bg-ink {
+            background-color: #4F46E5;
         }
-        html.dark .bg-ink.text-white { color: #0B0D10 !important; }
-        html.dark .hover\:bg-neutral-800:hover { background-color: #E2E8F0 !important; }
+        .bg-ink.text-white { color: #FFFFFF !important; }
+        .hover\:bg-neutral-800:hover { background-color: #4338CA !important; }
+        html.dark .bg-ink {
+            background-color: #6366F1 !important;
+            color: #FFFFFF !important;
+        }
+        html.dark .hover\:bg-neutral-800:hover { background-color: #4F46E5 !important; }
         html.dark .hover\:bg-neutral-50:hover, html.dark .hover\:bg-neutral-100:hover { background-color: var(--bg-elevated) !important; }
 
         #loginScreen { display: flex; }
@@ -119,16 +144,16 @@
 
         .nav-tab { transition: background-color 0.14s ease, color 0.14s ease; }
         .sidebar-nav-item.active {
-            background-color: var(--bg-elevated);
-            color: var(--text-ink);
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.12) 0%, rgba(124, 58, 237, 0.08) 100%);
+            color: var(--brand);
             font-weight: 600;
         }
         .mobile-nav-item.active {
-            color: var(--text-ink);
+            color: var(--brand);
             font-weight: 600;
         }
         .mobile-nav-item.active .m-nav-pill {
-            background-color: var(--bg-elevated);
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.14) 0%, rgba(124, 58, 237, 0.1) 100%);
         }
 
         .gpa-ring-circle {
@@ -484,25 +509,69 @@
     <!-- =========================================================
          VIEW 3: OPERATIONS CONSOLE (#adminShell)
          ========================================================= -->
-    <div id="adminShell" class="min-h-[100dvh] flex-col bg-canvas">
-        <header class="sticky top-0 z-30 h-14 bg-white/85 backdrop-blur-xl border-b border-line">
-            <div class="max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-7 h-7 rounded-lg bg-ink text-white flex items-center justify-center text-xs font-bold">V</div>
-                    <span class="text-sm sm:text-base font-semibold tracking-[-0.02em] text-ink">Vforever</span>
-                    <span class="text-[10px] sm:text-[11px] font-medium text-muted border border-line bg-canvas px-2 py-0.5 rounded-full">Admin Console</span>
+    <div id="adminShell" class="min-h-[100dvh] flex-col lg:flex-row bg-canvas">
+        <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:shrink-0 bg-surface border-r border-line sticky top-0 h-[100dvh] p-4 justify-between">
+            <div class="space-y-6">
+                <div class="flex items-center justify-between px-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl brand-grad text-white flex items-center justify-center text-xs font-bold shadow-sm">V</div>
+                        <div>
+                            <div class="text-sm font-semibold tracking-[-0.02em] text-ink">Vforever</div>
+                            <div class="text-[10px] font-medium text-brand">Operations Console</div>
+                        </div>
+                    </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <button type="button" class="theme-toggle-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface border border-line text-xs font-medium text-ink cursor-pointer" aria-label="Toggle theme">
-                        <span class="theme-icon">☾</span>
-                        <span class="theme-label hidden sm:inline">Dark</span>
+                <nav id="adminSidebarNav" class="space-y-1">
+                    <button type="button" data-admin-nav="candidates" class="admin-side-btn sidebar-nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        <span>Candidates &amp; Access</span>
                     </button>
-                    <button type="button" id="adminRefreshBtn" class="px-3 py-1.5 rounded-full bg-surface hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">Sync</button>
-                    <button type="button" id="adminSignOutBtn" class="px-3 py-1.5 rounded-full bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">Sign out</button>
+                    <button type="button" data-admin-nav="slots" class="admin-side-btn sidebar-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span>Interview Schedule</span>
+                    </button>
+                    <button type="button" data-admin-nav="alerts" class="admin-side-btn sidebar-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                        <span>Forced PM Alerts</span>
+                    </button>
+                    <button type="button" data-admin-nav="tickets" class="admin-side-btn sidebar-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                        <span>Support Inbox</span>
+                    </button>
+                    <button type="button" data-admin-nav="content" class="admin-side-btn sidebar-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        <span>Portal CMS</span>
+                    </button>
+                </nav>
+            </div>
+            <div class="space-y-2 pt-4 border-t border-line">
+                <div class="flex items-center gap-2">
+                    <button type="button" class="theme-toggle-btn flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-canvas hover:bg-neutral-100 border border-line text-xs font-medium text-ink cursor-pointer">
+                        <span class="theme-icon">☾</span>
+                        <span class="theme-label">Dark</span>
+                    </button>
+                    <button type="button" id="adminSignOutBtn" class="flex-1 px-3 py-2 rounded-xl bg-canvas hover:bg-neutral-100 border border-line text-xs font-medium text-muted hover:text-ink cursor-pointer">Sign out</button>
                 </div>
             </div>
-        </header>
-        <main id="adminContent" class="flex-1 w-full max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5"></main>
+        </aside>
+
+        <div class="flex-1 flex flex-col min-w-0">
+            <header class="sticky top-0 z-30 h-14 bg-white/85 backdrop-blur-xl border-b border-line">
+                <div class="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 lg:hidden">
+                        <div class="w-7 h-7 rounded-lg brand-grad text-white flex items-center justify-center text-xs font-bold">V</div>
+                        <span class="text-sm font-semibold text-ink">Admin Console</span>
+                    </div>
+                    <div class="hidden lg:flex items-center gap-2 text-xs font-semibold text-ink" id="adminPageTitle">Candidates &amp; Access</div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" class="lg:hidden theme-toggle-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface border border-line text-xs text-ink cursor-pointer" aria-label="Toggle theme"><span class="theme-icon">☾</span></button>
+                        <button type="button" id="adminRefreshBtn" class="px-3 py-1.5 rounded-full bg-surface hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">Sync DB</button>
+                        <button type="button" id="adminMobileSignOutBtn" class="lg:hidden px-3 py-1.5 rounded-full bg-ink text-white text-xs font-medium cursor-pointer">Exit</button>
+                    </div>
+                </div>
+            </header>
+            <main id="adminContent" class="flex-1 w-full max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5"></main>
+        </div>
     </div>
 
 </div>

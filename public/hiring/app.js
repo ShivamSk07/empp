@@ -661,105 +661,133 @@
         var booked = activeInterview && activeInterview.status !== 'cancelled' ? activeInterview : null;
         var repliedTickets = candidateTickets.filter(function (t) { return Boolean(t.adminReply) || (t.messages && t.messages.length > 0); });
 
+        var gpaPct = Math.max(0, Math.min(100, (Number(c.calibratedGpa || 0) / 10) * 100));
+        var ringRadius = 30;
+        var ringCirc = 2 * Math.PI * ringRadius;
+        var ringOffset = ringCirc * (1 - gpaPct / 100);
+
         var stages = [
-            { name: 'Round 1: Technical', status: c.round1Status, done: c.round1Status === 'Cleared' },
-            { name: 'Round 2: Live Coding', status: c.round2Status, done: c.round2Status === 'Cleared' || c.round2Status === 'Scheduled' },
-            { name: 'Round 3: Founder', status: c.round3Status, done: c.round3Status === 'Cleared' },
-            { name: 'Final Offer', status: c.offerStatus, done: c.offerStatus === 'Offered' }
+            { num: '01', name: 'Round 1: Technical', status: c.round1Status, done: c.round1Status === 'Cleared' },
+            { num: '02', name: 'Round 2: Live Coding', status: c.round2Status, done: c.round2Status === 'Cleared' || c.round2Status === 'Scheduled' },
+            { num: '03', name: 'Round 3: Founder', status: c.round3Status, done: c.round3Status === 'Cleared' },
+            { num: '04', name: 'Final Offer', status: c.offerStatus, done: c.offerStatus === 'Offered' }
         ];
 
         var pipelineHtml = stages.map(function (st) {
             return (
-                '<div class="p-3.5 rounded-lg border ' + (st.done ? 'border-neutral-300 bg-canvas' : 'border-line bg-white') + '">' +
-                    '<div class="flex items-center justify-between gap-2 mb-1">' +
-                        '<span class="text-xs font-medium text-ink">' + st.name + '</span>' +
-                        '<span class="text-[10px] font-medium px-2 py-0.5 rounded border ' + getStatusBadgeClass(st.status) + '">' + escapeHtml(st.status) + '</span>' +
+                '<div class="relative p-4 rounded-2xl border transition-all ' + (st.done ? 'border-emerald-500/30 bg-emerald-500/[0.04]' : 'border-line bg-surface') + '">' +
+                    '<div class="flex items-center justify-between gap-2">' +
+                        '<div class="flex items-center gap-2">' +
+                            '<span class="w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center ' + (st.done ? 'bg-emerald-500 text-white' : 'bg-canvas border border-line text-muted') + '">' + (st.done ? '&#10003;' : st.num) + '</span>' +
+                            '<span class="text-xs font-semibold text-ink">' + st.name + '</span>' +
+                        '</div>' +
                     '</div>' +
-                    '<div class="w-full h-1 rounded-full bg-neutral-200 overflow-hidden mt-2">' +
-                        '<div class="h-full ' + (st.done ? 'bg-ink w-full' : 'bg-neutral-400 w-1/3') + '"></div>' +
+                    '<div class="mt-3 flex items-center justify-between gap-2">' +
+                        '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStatusBadgeClass(st.status) + '">' + escapeHtml(st.status) + '</span>' +
+                        '<div class="w-16 h-1.5 rounded-full bg-canvas overflow-hidden"><div class="h-full rounded-full ' + (st.done ? 'bg-emerald-500 w-full' : 'bg-indigo-500/60 w-1/3') + '"></div></div>' +
                     '</div>' +
                 '</div>'
             );
         }).join('');
 
         var activityItems = [
-            { title: 'Round 1 Evaluation Cleared', time: '2 Dec 2026', desc: 'Calibrated GPA ' + c.calibratedGpa.toFixed(3) + '/10 (Grade ' + c.grade + ')' },
+            { dot: 'bg-emerald-500', title: 'Round 1 Evaluation Cleared', time: '2 Dec 2026', desc: 'Calibrated GPA ' + c.calibratedGpa.toFixed(3) + '/10 (Grade ' + c.grade + ')' },
             booked
-                ? { title: booked.status === 'confirmed' || booked.status === 'rescheduled' ? 'Round 2 Confirmed' : 'Round 2 Under Review', time: booked.scheduledDate, desc: booked.scheduledTime + ' · ' + (booked.interviewer || 'Vforever Tech Panel') }
-                : { title: 'Round 2 Schedule Pending', time: 'Due 14 Dec', desc: 'Pick your date & time in the Schedule tab' },
+                ? { dot: booked.status === 'confirmed' || booked.status === 'rescheduled' ? 'bg-indigo-500' : 'bg-amber-500', title: booked.status === 'confirmed' || booked.status === 'rescheduled' ? 'Round 2 Confirmed' : 'Round 2 Under Review', time: booked.scheduledDate, desc: booked.scheduledTime + ' · ' + (booked.interviewer || 'Vforever Tech Panel') }
+                : { dot: 'bg-amber-500', title: 'Round 2 Schedule Pending', time: 'Due 14 Dec', desc: 'Pick your date & time in the Schedule tab' },
             repliedTickets.length
-                ? { title: 'Hiring Team Replied', time: 'Support', desc: repliedTickets[0].subject + ': ' + repliedTickets[0].adminReply }
-                : { title: 'Profile & Vault Status', time: comp.pct + '%', desc: comp.isComplete ? 'All profile & document links verified' : 'Missing: ' + comp.missing.slice(0, 2).join(', ') }
+                ? { dot: 'bg-sky-500', title: 'Hiring Team Replied', time: 'Support', desc: repliedTickets[0].subject + (repliedTickets[0].adminReply ? ': ' + repliedTickets[0].adminReply : '') }
+                : { dot: 'bg-violet-500', title: 'Profile & Vault Status', time: comp.pct + '%', desc: comp.isComplete ? 'All profile & document links verified' : 'Missing: ' + comp.missing.slice(0, 2).join(', ') }
         ];
 
         container.innerHTML =
-            '<div class="space-y-6">' +
-                '<!-- Hero Header + Live Window -->' +
-                '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
-                    '<div>' +
-                        '<div class="text-xs text-muted">CID ' + c.cid + ' &middot; ' + escapeHtml(c.role) + ' &middot; Product Manager: <strong class="text-ink font-medium">' + escapeHtml(c.productManager || 'Pending Assignment') + '</strong></div>' +
-                        '<h1 class="text-2xl font-semibold tracking-[-0.025em] text-ink mt-0.5">Welcome back, ' + escapeHtml(c.fullName) + '</h1>' +
-                    '</div>' +
-                    '<div class="flex flex-wrap items-center gap-2.5">' +
-                        '<div class="e-card px-3.5 py-2 flex items-center gap-3">' +
-                            '<span class="text-[11px] text-muted">12-Day Window</span>' +
-                            '<span class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</span>' +
+            '<div class="space-y-5">' +
+                '<!-- Executive Hero Card -->' +
+                '<div class="e-card hero-mesh p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">' +
+                    '<div class="flex items-start sm:items-center gap-4">' +
+                        '<div class="w-14 h-14 rounded-2xl brand-grad text-white flex items-center justify-center text-lg font-bold shadow-md shrink-0">' + escapeHtml(getInitials(c.fullName)) + '</div>' +
+                        '<div class="space-y-1.5 min-w-0">' +
+                            '<div class="flex flex-wrap items-center gap-2">' +
+                                '<span class="px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[10px] font-semibold">CID ' + escapeHtml(c.cid) + '</span>' +
+                                '<span class="px-2.5 py-0.5 rounded-full bg-canvas border border-line text-[10px] font-medium text-muted">' + escapeHtml(c.role) + '</span>' +
+                            '</div>' +
+                            '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-ink truncate">Welcome back, ' + escapeHtml(c.fullName) + '</h1>' +
+                            '<div class="text-xs text-muted">Product Manager: <strong class="text-ink font-medium">' + escapeHtml(c.productManager || 'Pending Assignment') + '</strong></div>' +
                         '</div>' +
-                        (!booked
-                            ? '<button type="button" id="homeBookBtn" class="px-4 py-2 rounded-lg bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">Schedule Interview</button>'
-                            : '<button type="button" id="homeBookBtn" class="px-4 py-2 rounded-lg bg-white hover:bg-neutral-50 border border-line text-ink text-xs font-medium cursor-pointer">View Confirmed Slot</button>') +
+                    '</div>' +
+
+                    '<div class="flex flex-wrap items-center gap-3">' +
+                        '<div class="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-surface/90 border border-line">' +
+                            '<svg class="w-14 h-14 shrink-0" viewBox="0 0 72 72">' +
+                                '<circle cx="36" cy="36" r="' + ringRadius + '" fill="none" stroke="var(--border-line)" stroke-width="6"></circle>' +
+                                '<circle cx="36" cy="36" r="' + ringRadius + '" fill="none" stroke="var(--brand)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + ringCirc.toFixed(2) + '" stroke-dashoffset="' + ringOffset.toFixed(2) + '" class="gpa-ring-circle"></circle>' +
+                                '<text x="36" y="40" text-anchor="middle" fill="var(--text-ink)" font-size="13" font-weight="700">' + c.calibratedGpa.toFixed(1) + '</text>' +
+                            '</svg>' +
+                            '<div>' +
+                                '<div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Calibrated GPA</div>' +
+                                '<div class="text-sm font-bold text-ink tabular-nums">' + c.calibratedGpa.toFixed(3) + ' / 10</div>' +
+                                '<div class="text-[11px] text-emerald-600 font-medium">Grade ' + escapeHtml(c.grade) + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="flex flex-col gap-2">' +
+                            '<div class="px-3.5 py-1.5 rounded-xl bg-surface/90 border border-line flex items-center justify-between gap-3">' +
+                                '<span class="text-[10px] text-muted">Window</span>' +
+                                '<span class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</span>' +
+                            '</div>' +
+                            '<button type="button" id="homeBookBtn" class="px-4 py-2 rounded-xl brand-grad text-white text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer">' + (!booked ? 'Schedule Interview &rarr;' : 'View Schedule &rarr;') + '</button>' +
+                        '</div>' +
                     '</div>' +
                 '</div>' +
 
                 (c.profileStatus === 'under_review'
-                    ? '<div class="e-card p-4 border-amber-200 bg-amber-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
-                          '<div><div class="text-xs font-semibold text-amber-900">Profile Under Review</div><p class="text-xs text-amber-800 mt-0.5">Your updated profile has been submitted for verification. Only Home is accessible until the Hiring Team approves your profile.</p></div>' +
-                          '<span class="text-[11px] font-medium px-2.5 py-1 rounded bg-white border border-amber-200 text-amber-800 shrink-0">Under Review</span>' +
+                    ? '<div class="e-card p-4 border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+                          '<div><div class="text-xs font-semibold text-amber-600">Profile Under Review</div><p class="text-xs text-muted mt-0.5">Your updated profile has been submitted for verification. Only Home is accessible until the Hiring Team approves your profile.</p></div>' +
+                          '<span class="text-[11px] font-semibold px-3 py-1 rounded-full bg-surface border border-amber-500/30 text-amber-600 shrink-0">Under Review</span>' +
                       '</div>'
                     : c.profileStatus === 'changes_requested'
-                    ? '<div class="e-card p-4 border-red-200 bg-red-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
-                          '<div><div class="text-xs font-semibold text-red-900">Profile Update Requested</div><p class="text-xs text-red-800 mt-0.5">Please review the Hiring Team note and update your details in Vault &amp; Profile.</p></div>' +
-                          '<button type="button" data-jump="profile" class="home-jump px-3 py-1.5 rounded-lg bg-ink text-white text-xs font-medium shrink-0 cursor-pointer">Update Profile</button>' +
+                    ? '<div class="e-card p-4 border-red-500/30 bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+                          '<div><div class="text-xs font-semibold text-red-600">Profile Update Requested</div><p class="text-xs text-muted mt-0.5">Please review the Hiring Team note and update your details in Profile &amp; Vault.</p></div>' +
+                          '<button type="button" data-jump="profile" class="home-jump px-3.5 py-1.5 rounded-xl bg-ink text-white text-xs font-medium shrink-0 cursor-pointer">Update Profile</button>' +
                       '</div>'
                     : '') +
 
-                (c.adminRemarks ? '<div class="e-card p-4 bg-neutral-50 text-xs text-ink"><strong class="font-semibold">Hiring Team Note:</strong> ' + escapeHtml(c.adminRemarks) + '</div>' : '') +
+                (c.adminRemarks ? '<div class="e-card p-4 border-indigo-500/20 bg-indigo-500/[0.04] flex items-center gap-3 text-xs text-ink"><span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span><div><strong class="font-semibold">Hiring Team Note:</strong> ' + escapeHtml(c.adminRemarks) + '</div></div>' : '') +
 
-                '<!-- Segmented 4-Stage Pipeline -->' +
+                '<!-- 4-Stage Pipeline -->' +
                 '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' + pipelineHtml + '</div>' +
 
-                '<!-- 3-Column Bento Grid -->' +
+                '<!-- KPI Bento Row -->' +
                 '<div class="grid grid-cols-1 md:grid-cols-3 gap-4">' +
                     '<div class="e-card p-5 flex flex-col justify-between space-y-4">' +
                         '<div class="flex items-center justify-between">' +
-                            '<span class="text-xs font-medium text-muted">Assessment Score</span>' +
-                            '<button type="button" data-jump="report" class="home-jump text-[11px] font-medium text-ink hover:underline cursor-pointer">Inspect &rarr;</button>' +
+                            '<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span><span class="text-xs font-semibold text-muted">Assessment Matrix</span></div>' +
+                            '<button type="button" data-jump="report" class="home-jump text-[11px] font-semibold text-brand hover:underline cursor-pointer">Inspect &rarr;</button>' +
                         '</div>' +
                         '<div>' +
-                            '<div class="text-3xl font-semibold tracking-tight tabular-nums text-ink">' + c.calibratedGpa.toFixed(3) + '</div>' +
+                            '<div class="text-3xl font-bold tracking-tight tabular-nums text-ink">' + c.calibratedGpa.toFixed(3) + '</div>' +
                             '<div class="text-xs text-muted mt-1">Grade ' + escapeHtml(c.grade) + ' &middot; Practical ' + c.practicalGpa.toFixed(2) + '/10 (45% wt)</div>' +
                         '</div>' +
                     '</div>' +
 
                     '<div class="e-card p-5 flex flex-col justify-between space-y-4">' +
                         '<div class="flex items-center justify-between">' +
-                            '<span class="text-xs font-medium text-muted">Readiness &amp; Vault</span>' +
-                            '<button type="button" data-jump="profile" class="home-jump text-[11px] font-medium text-ink hover:underline cursor-pointer">Manage &rarr;</button>' +
+                            '<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span class="text-xs font-semibold text-muted">Readiness &amp; Vault</span></div>' +
+                            '<button type="button" data-jump="profile" class="home-jump text-[11px] font-semibold text-brand hover:underline cursor-pointer">Manage &rarr;</button>' +
                         '</div>' +
-                        '<div>' +
-                            '<div class="text-3xl font-semibold tracking-tight tabular-nums text-ink">' + liveReadiness + '%</div>' +
-                            '<div class="text-xs text-muted mt-1">Profile &amp; Vault: ' + comp.pct + '% complete</div>' +
+                        '<div class="space-y-2">' +
+                            '<div class="flex items-baseline justify-between"><span class="text-3xl font-bold tracking-tight tabular-nums text-ink">' + liveReadiness + '%</span><span class="text-[11px] text-muted">Profile ' + comp.pct + '%</span></div>' +
+                            '<div class="w-full h-1.5 rounded-full bg-canvas overflow-hidden"><div class="h-full rounded-full brand-grad" style="width:' + comp.pct + '%"></div></div>' +
                         '</div>' +
                     '</div>' +
 
                     '<div class="e-card p-5 space-y-3">' +
                         '<div class="flex items-center justify-between">' +
-                            '<span class="text-xs font-medium text-muted">Recent Activity</span>' +
-                            '<button type="button" data-jump="support" class="home-jump text-[11px] font-medium text-ink hover:underline cursor-pointer">Help Desk &rarr;</button>' +
+                            '<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span><span class="text-xs font-semibold text-muted">Live Timeline</span></div>' +
+                            '<button type="button" data-jump="support" class="home-jump text-[11px] font-semibold text-brand hover:underline cursor-pointer">Help Desk &rarr;</button>' +
                         '</div>' +
-                        '<div class="space-y-2.5">' +
+                        '<div class="space-y-3">' +
                             activityItems.map(function (a) {
-                                return '<div class="text-xs"><div class="flex justify-between gap-2"><span class="font-medium text-ink">' + escapeHtml(a.title) + '</span><span class="text-[11px] text-muted shrink-0">' + escapeHtml(a.time) + '</span></div><p class="text-[11px] text-muted truncate">' + escapeHtml(a.desc) + '</p></div>';
+                                return '<div class="flex items-start gap-2.5 text-xs"><span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ' + a.dot + '"></span><div class="min-w-0 flex-1"><div class="flex justify-between gap-2"><span class="font-semibold text-ink truncate">' + escapeHtml(a.title) + '</span><span class="text-[10px] text-muted shrink-0">' + escapeHtml(a.time) + '</span></div><p class="text-[11px] text-muted truncate">' + escapeHtml(a.desc) + '</p></div></div>';
                             }).join('') +
                         '</div>' +
                     '</div>' +
@@ -769,23 +797,23 @@
                 '<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
                     '<div class="lg:col-span-7 e-card p-5">' +
                         '<div class="flex items-center justify-between mb-3">' +
-                            '<h2 class="text-xs font-semibold text-ink">Top Focus Priorities</h2>' +
-                            '<button type="button" data-jump="growth" class="home-jump text-[11px] font-medium text-ink hover:underline cursor-pointer">Open Prep Studio &rarr;</button>' +
+                            '<h2 class="text-sm font-semibold text-ink">Top Focus Priorities</h2>' +
+                            '<button type="button" data-jump="report" class="home-jump text-[11px] font-semibold text-brand hover:underline cursor-pointer">Full Breakdown &rarr;</button>' +
                         '</div>' +
                         '<div class="divide-y divide-line">' +
                             c.topPriorities.map(function (p, i) {
-                                return '<div class="py-3 first:pt-0 last:pb-0 flex gap-3"><span class="text-xs font-semibold text-muted tabular-nums">0' + (i + 1) + '</span><div><div class="text-xs font-medium text-ink">' + escapeHtml(p.title) + '</div><p class="text-xs text-muted mt-0.5 leading-relaxed">' + escapeHtml(p.detail) + '</p></div></div>';
+                                return '<div class="py-3 first:pt-0 last:pb-0 flex gap-3"><span class="w-6 h-6 rounded-lg bg-indigo-500/10 text-brand text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">0' + (i + 1) + '</span><div><div class="text-xs font-semibold text-ink">' + escapeHtml(p.title) + '</div><p class="text-xs text-muted mt-0.5 leading-relaxed">' + escapeHtml(p.detail) + '</p></div></div>';
                             }).join('') +
                         '</div>' +
                     '</div>' +
 
                     '<div class="lg:col-span-5 e-card p-5 space-y-3">' +
-                        '<h2 class="text-xs font-semibold text-ink">Role Terms &amp; Growth</h2>' +
+                        '<h2 class="text-sm font-semibold text-ink">Role Terms &amp; Growth</h2>' +
                         '<div class="grid grid-cols-2 gap-2.5 text-xs">' +
-                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Work Week</div><div class="font-medium text-ink mt-0.5">6-Day Schedule</div></div>' +
-                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Onboarding</div><div class="font-medium text-ink mt-0.5">3-Week No-Holiday</div></div>' +
-                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Mode</div><div class="font-medium text-ink mt-0.5">Remote Task-Based</div></div>' +
-                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Growth</div><div class="font-medium text-ink mt-0.5">Up to 200% Hike</div></div>' +
+                            '<div class="p-3 rounded-xl bg-canvas border border-line"><div class="text-[10px] text-muted">Work Week</div><div class="font-semibold text-ink mt-0.5">6-Day Schedule</div></div>' +
+                            '<div class="p-3 rounded-xl bg-canvas border border-line"><div class="text-[10px] text-muted">Onboarding</div><div class="font-semibold text-ink mt-0.5">3-Week No-Holiday</div></div>' +
+                            '<div class="p-3 rounded-xl bg-canvas border border-line"><div class="text-[10px] text-muted">Mode</div><div class="font-semibold text-ink mt-0.5">Remote Task-Based</div></div>' +
+                            '<div class="p-3 rounded-xl bg-canvas border border-line"><div class="text-[10px] text-muted">Growth</div><div class="font-semibold text-emerald-600 mt-0.5">Up to 200% Hike</div></div>' +
                         '</div>' +
                         '<p class="text-xs text-muted leading-relaxed">Projects: MERN stack, full-stack apps, ERP solutions, and AI agents. Requires personal laptop &amp; stable Wi-Fi.</p>' +
                     '</div>' +
@@ -1510,9 +1538,16 @@
         var reviewCount = interviews.filter(function (i) { return i.status === 'under_review'; }).length;
         if (!adminSchedCid && cands.length) adminSchedCid = cands[0].cid;
 
+        var adminTitles = { candidates: 'Candidates & Access', slots: 'Interview Schedule', alerts: 'Forced PM Alerts', tickets: 'Support Inbox', content: 'Portal CMS' };
+        var adminTitleEl = document.getElementById('adminPageTitle');
+        if (adminTitleEl) adminTitleEl.textContent = adminTitles[adminSubTab] || 'Admin Console';
+        document.querySelectorAll('.admin-side-btn').forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-admin-nav') === adminSubTab);
+        });
+
         var navHtml =
-            '<div class="flex flex-wrap items-center justify-between gap-3">' +
-                '<div class="flex flex-wrap gap-1.5 bg-surface border border-line rounded-2xl p-1.5 w-full sm:w-auto">' +
+            '<div class="flex lg:hidden flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex flex-wrap gap-1.5 bg-surface border border-line rounded-2xl p-1.5 w-full">' +
                     [
                         { id: 'candidates', label: 'Candidates (' + cands.length + ')' },
                         { id: 'slots', label: 'Schedule (' + interviews.length + ')' },
@@ -1527,11 +1562,11 @@
             '</div>';
 
         var statsHtml =
-            '<div class="e-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-line">' +
-                '<div class="p-4"><div class="text-[11px] text-muted">Candidates / Employees</div><div class="text-xl font-semibold mt-1">' + cands.length + '</div></div>' +
-                '<div class="p-4"><div class="text-[11px] text-muted">Schedules (Review / Conf.)</div><div class="text-xl font-semibold mt-1">' + reviewCount + ' / ' + confirmedCount + '</div></div>' +
-                '<div class="p-4"><div class="text-[11px] text-muted">Open Queries</div><div class="text-xl font-semibold mt-1">' + tickets.filter(function (t) { return t.type === 'query' && t.status !== 'resolved'; }).length + '</div></div>' +
-                '<div class="p-4"><div class="text-[11px] text-muted">Open Complaints</div><div class="text-xl font-semibold mt-1">' + tickets.filter(function (t) { return t.type === 'complaint' && t.status !== 'resolved'; }).length + '</div></div>' +
+            '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
+                '<div class="e-card p-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-indigo-500"></span><span class="text-[11px] font-medium text-muted">Candidates</span></div><div class="text-2xl font-bold tabular-nums mt-1.5 text-ink">' + cands.length + '</div></div>' +
+                '<div class="e-card p-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-[11px] font-medium text-muted">Schedule (Rev / Conf)</span></div><div class="text-2xl font-bold tabular-nums mt-1.5 text-ink">' + reviewCount + ' / ' + confirmedCount + '</div></div>' +
+                '<div class="e-card p-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-500"></span><span class="text-[11px] font-medium text-muted">Open Queries</span></div><div class="text-2xl font-bold tabular-nums mt-1.5 text-ink">' + tickets.filter(function (t) { return t.type === 'query' && t.status !== 'resolved'; }).length + '</div></div>' +
+                '<div class="e-card p-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-500"></span><span class="text-[11px] font-medium text-muted">Open Complaints</span></div><div class="text-2xl font-bold tabular-nums mt-1.5 text-ink">' + tickets.filter(function (t) { return t.type === 'complaint' && t.status !== 'resolved'; }).length + '</div></div>' +
             '</div>';
 
         var bodyHtml = '';
@@ -2102,7 +2137,15 @@
         });
 
         document.getElementById('adminSignOutBtn').addEventListener('click', signOutAll);
+        var amOut = document.getElementById('adminMobileSignOutBtn');
+        if (amOut) amOut.addEventListener('click', signOutAll);
         document.getElementById('adminRefreshBtn').addEventListener('click', async function () { await loadAndRenderAdmin(); showToast('Synced.'); });
+        document.querySelectorAll('.admin-side-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                adminSubTab = btn.getAttribute('data-admin-nav');
+                renderAdminConsole();
+            });
+        });
 
         document.querySelectorAll('.nav-tab').forEach(function (btn) {
             btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
