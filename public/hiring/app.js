@@ -1724,7 +1724,7 @@
                 '</div>';
 
             var candCardsHtml = filteredCands.map(function (c) {
-                var bookedSlot = slots.find(function (s) { return s.bookedByCid === c.cid; });
+                var bookedIv = interviews.find(function (iv) { return iv.cid === c.cid && iv.status !== 'cancelled'; });
                 var docs = c.documents || {};
                 function makeSel(f, v) {
                     return '<select data-cid="' + escapeHtml(c.cid) + '" data-field="' + f + '" class="admin-status-sel w-full bg-white border border-neutral-300 rounded-lg px-2 py-1.5 text-xs text-ink outline-none">' +
@@ -1736,7 +1736,7 @@
                         '<div class="flex flex-wrap items-center justify-between gap-2">' +
                             '<div><h3 class="text-sm font-semibold text-ink">' + escapeHtml(c.fullName) + ' (CID ' + escapeHtml(c.cid) + ')</h3><p class="text-xs text-muted">Role: ' + escapeHtml(c.role) + ' &middot; GPA: ' + Number(c.calibratedGpa || 0).toFixed(3) + ' &middot; Profile ' + getProfileCompleteness(c).pct + '%</p></div>' +
                             '<div class="flex items-center gap-2">' +
-                                '<div class="px-2.5 py-1 rounded border text-xs font-medium ' + (bookedSlot ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200') + '">' + (bookedSlot ? 'Slot: ' + escapeHtml(bookedSlot.slotLabel) + ' (' + escapeHtml(bookedSlot.timeWindow) + ')' : 'No Slot Booked') + '</div>' +
+                                '<div class="px-2.5 py-1 rounded border text-xs font-medium ' + (bookedIv ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30' : 'bg-amber-500/10 text-amber-600 border-amber-500/30') + '">' + (bookedIv ? escapeHtml(formatNiceDate(bookedIv.scheduledDate)) + ' · ' + escapeHtml(bookedIv.scheduledTime) + ' (' + escapeHtml(bookedIv.status.replace('_', ' ')) + ')' : 'Not Scheduled') + '</div>' +
                                 '<button type="button" data-del-cid="' + escapeHtml(c.cid) + '" class="admin-del-cand-btn px-2.5 py-1 rounded border border-red-200 bg-red-50 text-red-700 text-xs font-medium cursor-pointer">Delete</button>' +
                             '</div>' +
                         '</div>' +
