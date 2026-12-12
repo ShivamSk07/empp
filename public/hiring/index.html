@@ -268,66 +268,28 @@
 <div id="desktopWorkspaceRoot" class="min-h-[100dvh] bg-canvas">
 
     <!-- =========================================================
-         VIEW 1: REDESIGNED CORPORATE SIGN-IN
+         VIEW 1: MINIMAL CORPORATE SIGN-IN
          ========================================================= -->
-    <section id="loginScreen" class="min-h-[100dvh] flex-col lg:flex-row bg-canvas">
-        <!-- Left Architectural Executive Panel (Desktop) -->
-        <div class="hidden lg:flex lg:w-[46%] bg-[#111114] text-white flex-col justify-between p-12 border-r border-zinc-800 relative overflow-hidden">
-            <div class="relative z-10 flex items-center justify-between anim-enter">
-                <span id="loginBrandWordmark" class="text-lg font-bold tracking-[-0.02em] text-white">Vforever Hiring</span>
-                <span id="loginPortalBadge" class="text-[11px] font-medium text-zinc-400 border border-zinc-700 px-2.5 py-1 rounded-md">Talent Portal</span>
+    <section id="loginScreen" class="min-h-[100dvh] flex-col justify-between bg-canvas">
+        <div class="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <span id="loginBrandWordmark" class="text-base font-bold tracking-[-0.02em] text-ink">Vforever Hiring</span>
+                <span class="hidden sm:inline-block h-4 w-px bg-line"></span>
+                <span id="loginPortalBadge" class="hidden sm:inline-block text-xs font-medium text-muted">People Portal</span>
             </div>
-
-            <div class="relative z-10 max-w-md space-y-6 anim-enter">
-                <div class="text-[11px] font-semibold uppercase tracking-widest text-zinc-400">Enterprise People &amp; Hiring</div>
-                <h2 class="text-3xl xl:text-4xl font-bold tracking-[-0.03em] leading-[1.15] text-white">
-                    Structured hiring, live scheduling, and verified onboarding.
-                </h2>
-                <p class="text-sm text-zinc-400 leading-relaxed">
-                    Access your interview calendar, submit verified documents, and communicate directly with the hiring desk.
-                </p>
-                <div class="grid grid-cols-1 gap-2.5 pt-2">
-                    <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                        <span class="text-xs font-medium text-zinc-200">Interactive Calendar &amp; Clock Scheduling</span>
-                        <span class="text-[11px] text-emerald-400 font-medium">Live Sync</span>
-                    </div>
-                    <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                        <span class="text-xs font-medium text-zinc-200">Two-Way Help Desk &amp; PM Alerts</span>
-                        <span class="text-[11px] text-zinc-400">Direct Channel</span>
-                    </div>
-                    <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                        <span class="text-xs font-medium text-zinc-200">Verified Profile &amp; Document Vault</span>
-                        <span class="text-[11px] text-zinc-400">Encrypted DB</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="relative z-10 flex items-center justify-between text-xs text-zinc-500">
-                <span>Vforever Enterprise Systems</span>
-                <span>hiring@vforever.in</span>
-            </div>
+            <button type="button" class="theme-toggle-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-line text-xs font-medium text-ink hover:bg-neutral-100 cursor-pointer" aria-label="Toggle theme">
+                <span class="theme-icon">☾</span>
+                <span class="theme-label hidden sm:inline">Dark</span>
+            </button>
         </div>
 
-        <!-- Right Sign-In Surface -->
-        <div class="flex-1 flex flex-col justify-between px-4 py-6 sm:px-10 bg-canvas">
-            <div class="flex items-center justify-between">
-                <div class="flex lg:hidden items-center gap-2">
-                    <span class="text-base font-bold tracking-[-0.02em] text-ink">Vforever Hiring</span>
-                </div>
-                <div class="hidden lg:block text-xs text-muted">Secure Candidate &amp; Admin Access</div>
-                <button type="button" class="theme-toggle-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-line text-xs font-medium text-ink hover:bg-neutral-100 cursor-pointer" aria-label="Toggle theme">
-                    <span class="theme-icon">☾</span>
-                    <span class="theme-label hidden sm:inline">Dark</span>
-                </button>
-            </div>
-
-            <div class="my-auto w-full max-w-[400px] mx-auto py-8 anim-enter">
-                <div id="loginBox" class="e-card p-6 sm:p-8 space-y-5">
-                    <div class="space-y-1.5">
-                        <div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Workspace Sign In</div>
-                        <h1 id="loginTitleEl" class="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-ink">
-                            Sign in to your workspace
-                        </h1>
+        <div class="my-auto w-full max-w-[400px] mx-auto px-4 py-8 anim-enter">
+            <div id="loginBox" class="e-card p-6 sm:p-8 space-y-5">
+                <div class="space-y-1.5">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Workspace Sign In</div>
+                    <h1 id="loginTitleEl" class="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-ink">
+                        Sign in to your workspace
+                    </h1>
                         <p id="loginSubtitleEl" class="text-xs text-muted leading-relaxed">
                             Enter your assigned Candidate ID and password to continue.
                         </p>
@@ -380,11 +342,10 @@
                 </div>
             </div>
 
-            <div class="flex items-center justify-between text-[11px] text-muted">
+            <div class="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between text-[11px] text-muted">
                 <span>Vforever Hiring</span>
                 <span>hiring@vforever.in</span>
             </div>
-        </div>
     </section>
 
     <!-- =========================================================
@@ -420,6 +381,9 @@
                     <button type="button" id="cmdPaletteBtn" class="hidden md:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-xs text-muted cursor-pointer">
                         <span>Search</span>
                         <kbd class="text-[10px] font-mono bg-surface border border-line px-1.5 rounded text-ink">Ctrl K</kbd>
+                    </button>
+                    <button type="button" id="empRefreshBtn" title="Refresh data" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-ink cursor-pointer" aria-label="Refresh workspace">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                     </button>
                     <button type="button" id="headerAlertsBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-xs font-medium text-ink cursor-pointer">
                         <span>Alerts</span>

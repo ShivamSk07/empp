@@ -24,9 +24,9 @@ try {
 
 const PORT = Number(process.env.PORT || 3000);
 const DATABASE_URL = process.env.DATABASE_URL;
-const ADMIN_ID = process.env.ADMIN_ID;
-const ADMIN_PASS = process.env.ADMIN_PASS;
-const ADMIN_TOKEN = process.env.ADMIN_TOKEN;
+const ADMIN_ID = String(process.env.ADMIN_ID || '').trim();
+const ADMIN_PASS = String(process.env.ADMIN_PASS || '').trim();
+const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 
 const pool = new Pool({
     connectionString: DATABASE_URL,
@@ -297,11 +297,24 @@ async function initDb() {
             scheduled_time TEXT NOT NULL,
             interviewer TEXT DEFAULT 'Vforever Tech Panel',
             meeting_link TEXT DEFAULT '',
-            status TEXT NOT NULL DEFAULT 'under_review' CHECK (status IN ('under_review', 'confirmed', 'rescheduled', 'cancelled')),
+            status TEXT NOT NULL DEFAULT 'under_review' CHECK (status IN ('under_review', 'confirmed', 'rescheduled', 'reschedule_requested', 'cancelled')),
             requested_by TEXT NOT NULL DEFAULT 'candidate' CHECK (requested_by IN ('candidate', 'admin')),
             admin_note TEXT DEFAULT '',
             updated_at TIMESTAMPTZ DEFAULT NOW()
         );
+    `);
+
+    await pool.query(`
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'interviews_status_check') THEN
+                ALTER TABLE interviews DROP CONSTRAINT interviews_status_check;
+            END IF;
+            ALTER TABLE interviews
+                ADD CONSTRAINT interviews_status_check
+                CHECK (status IN ('under_review', 'confirmed', 'rescheduled', 'reschedule_requested', 'cancelled'));
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END $$;
     `);
 
     await pool.query(`
@@ -392,9 +405,12 @@ app.get('/api/portal-settings', async (req, res) => {
 app.post('/api/login', async (req, res) => {
     try {
         const cid = String(req.body.cid || '').trim();
-        const password = String(req.body.password || '');
+        const password = String(req.body.password || '').trim();
 
-        if (cid.toLowerCase() === ADMIN_ID.toLowerCase() && password === ADMIN_PASS) {
+        if (ADMIN_ID && ADMIN_PASS && cid.toLowerCase() === ADMIN_ID.toLowerCase() && password === ADMIN_PASS) {
+            if (!ADMIN_TOKEN) {
+                return res.status(500).json({ error: 'SERVER_CONFIG_ERROR', message: 'ADMIN_TOKEN is not configured on server.' });
+            }
             return res.json({ role: 'admin', token: ADMIN_TOKEN });
         }
 
@@ -1088,7 +1104,7 @@ app.post('/api/admin/interview', requireAdmin, async (req, res) => {
         const scheduledTime = String(b.scheduledTime || '').trim();
         const interviewer = String(b.interviewer || 'Vforever Tech Panel').trim();
         const meetingLink = String(b.meetingLink || '').trim();
-        const status = ['under_review', 'confirmed', 'rescheduled', 'cancelled'].includes(b.status) ? b.status : 'confirmed';
+        const status = ['under_review', 'confirmed', 'rescheduled', 'reschedule_requested', 'cancelled'].includes(b.status) ? b.status : 'confirmed';
         const adminNote = String(b.adminNote || '').trim();
 
         if (!cid || !scheduledDate || !scheduledTime) {

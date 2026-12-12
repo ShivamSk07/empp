@@ -302,9 +302,16 @@
     }
 
     function isScheduleActiveOrDone(c, iv) {
-        if (iv && iv.status && iv.status !== 'cancelled') return true;
+        if (iv && iv.status && iv.status !== 'cancelled' && iv.status !== 'reschedule_requested') return true;
         var r2 = String((c && c.round2Status) || '').toLowerCase();
         return r2 === 'scheduled' || r2 === 'cleared' || r2 === 'under review';
+    }
+
+    function canEmployeeSchedule(c, iv) {
+        if (iv && (iv.status === 'cancelled' || iv.status === 'reschedule_requested')) return true;
+        if (iv && (iv.status === 'confirmed' || iv.status === 'rescheduled' || iv.status === 'under_review')) return false;
+        var r2 = String((c && c.round2Status) || '').toLowerCase();
+        return r2 !== 'scheduled' && r2 !== 'cleared' && r2 !== 'under review';
     }
 
     function updateAlertBadge() {
@@ -821,8 +828,8 @@
                         '<div class="flex flex-col gap-2">' +
                             (!hasSched
                                 ? '<div class="px-3.5 py-1.5 rounded-lg bg-canvas border border-line flex items-center justify-between gap-3"><span class="text-[10px] text-muted">Window</span><span class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</span></div>'
-                                : '<div class="px-3.5 py-1.5 rounded-lg bg-canvas border border-line flex items-center justify-between gap-3"><span class="text-[10px] text-muted">Schedule</span><span class="text-xs font-semibold text-emerald-600">' + escapeHtml(booked ? booked.status.replace('_', ' ') : c.round2Status) + '</span></div>') +
-                            '<button type="button" id="homeBookBtn" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold shadow-sm cursor-pointer">' + (!booked ? 'Schedule Interview &rarr;' : 'View Schedule &rarr;') + '</button>' +
+                                : '<div class="px-3.5 py-1.5 rounded-lg bg-canvas border border-line flex items-center justify-between gap-3"><span class="text-[10px] text-muted">Schedule</span><span class="text-xs font-semibold text-emerald-600 capitalize">' + escapeHtml(booked ? booked.status.replace('_', ' ') : c.round2Status) + '</span></div>') +
+                            (canEmployeeSchedule(c, booked) ? '<button type="button" id="homeBookBtn" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold shadow-sm cursor-pointer">Schedule Interview &rarr;</button>' : '') +
                         '</div>' +
                     '</div>' +
                 '</div>' +
@@ -908,7 +915,8 @@
                 '</div>' +
             '</div>';
 
-        document.getElementById('homeBookBtn').addEventListener('click', function () { switchTab('round2'); });
+        var homeBook = document.getElementById('homeBookBtn');
+        if (homeBook) homeBook.addEventListener('click', function () { switchTab('round2'); });
         container.querySelectorAll('.home-jump').forEach(function (btn) {
             btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-jump')); });
         });
@@ -1137,15 +1145,17 @@
         var iv = activeInterview && activeInterview.status !== 'cancelled' ? activeInterview : null;
         var parts = getDeadlineParts(c.round2DeadlineAt);
 
+        var allowSched = canEmployeeSchedule(c, iv);
         var statusBannerHtml = '';
         if (iv) {
             var isConfirmed = iv.status === 'confirmed' || iv.status === 'rescheduled';
+            var isReschedReq = iv.status === 'reschedule_requested';
             var meetHref = normalizeExternalUrl(iv.meetingLink);
             statusBannerHtml =
                 '<div class="e-card p-5 ' + (isConfirmed ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/5') + ' flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
                     '<div class="space-y-1 min-w-0">' +
                         '<div class="text-[11px] font-semibold uppercase tracking-wider ' + (isConfirmed ? 'text-emerald-600' : 'text-amber-600') + '">' +
-                            (iv.status === 'confirmed' ? 'Confirmed by Admin' : (iv.status === 'rescheduled' ? 'Rescheduled by Admin' : 'Under Review — Awaiting Admin Confirmation')) +
+                            (iv.status === 'confirmed' ? 'Confirmed by Admin' : (iv.status === 'rescheduled' ? 'Rescheduled &amp; Confirmed by Admin' : (isReschedReq ? 'Reschedule Requested by Admin — Please Pick a New Slot' : 'Under Review — Awaiting Admin Confirmation'))) +
                         '</div>' +
                         '<div class="text-base font-semibold text-ink">' + escapeHtml(formatNiceDate(iv.scheduledDate)) + ' &middot; ' + escapeHtml(iv.scheduledTime) + ' IST</div>' +
                         '<div class="text-xs text-muted">Panel: ' + escapeHtml(iv.interviewer || 'Vforever Tech Panel') + (iv.adminNote ? ' &middot; Note: ' + escapeHtml(iv.adminNote) : '') + '</div>' +
@@ -1154,13 +1164,13 @@
                     '<div class="flex flex-wrap gap-2 shrink-0">' +
                         (isConfirmed ? '<button type="button" id="downloadIcsBtn" class="px-3.5 py-2 rounded-lg bg-surface hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">Download .ics</button>' : '') +
                         (isConfirmed && meetHref ? '<button type="button" id="joinMeetBtn" data-meet-url="' + escapeHtml(meetHref) + '" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Join Meet &rarr;</button>' : '') +
-                        '<button type="button" id="cancelSlotBtn" class="px-3.5 py-2 rounded-lg bg-surface hover:bg-red-500/10 border border-line text-xs font-medium text-red-600 cursor-pointer">Cancel Request</button>' +
+                        (!isConfirmed ? '<button type="button" id="cancelSlotBtn" class="px-3.5 py-2 rounded-lg bg-surface hover:bg-red-500/10 border border-line text-xs font-medium text-red-600 cursor-pointer">Cancel Request</button>' : '') +
                     '</div>' +
                 '</div>';
         }
 
         container.innerHTML =
-            '<div class="space-y-5">' +
+            '<div class="space-y-5 anim-enter">' +
                 '<div class="e-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
                     '<div>' +
                         '<div class="flex flex-wrap items-center gap-2">' +
@@ -1176,16 +1186,18 @@
 
                 statusBannerHtml +
 
-                '<div class="e-card p-5 space-y-4">' +
-                    '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
-                        '<div>' +
-                            '<h2 class="text-sm font-semibold text-ink">' + (iv ? 'Request a Different Date &amp; Time' : 'Pick Your Preferred Date &amp; Time') + '</h2>' +
-                            '<p class="text-xs text-muted">Select a date from the calendar and set your preferred time on the clock.</p>' +
-                        '</div>' +
-                        '<button type="button" id="empSubmitScheduleBtn" class="px-5 py-2.5 rounded-xl bg-ink hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer shrink-0">' + (iv ? 'Update Request (Review)' : 'Request Interview Slot') + '</button>' +
-                    '</div>' +
-                    renderModernSchedulerWidget('emp', empSchedDate, empSchedTime) +
-                '</div>' +
+                (allowSched
+                    ? '<div class="e-card p-5 space-y-4">' +
+                          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+                              '<div>' +
+                                  '<h2 class="text-sm font-semibold text-ink">' + (iv ? 'Pick a New Date &amp; Time' : 'Pick Your Preferred Date &amp; Time') + '</h2>' +
+                                  '<p class="text-xs text-muted">Select a date from the calendar and set your preferred time on the clock.</p>' +
+                              '</div>' +
+                              '<button type="button" id="empSubmitScheduleBtn" class="px-5 py-2.5 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">' + (iv ? 'Submit New Request' : 'Request Interview Slot') + '</button>' +
+                          '</div>' +
+                          renderModernSchedulerWidget('emp', empSchedDate, empSchedTime) +
+                      '</div>'
+                    : '') +
 
                 '<div class="grid grid-cols-1 md:grid-cols-2 gap-5">' +
                     '<div class="e-card p-5 space-y-3">' +
@@ -1621,12 +1633,16 @@
     async function loadAndRenderAdmin() {
         try {
             adminOverview = await apiJson('/api/admin/overview', { headers: { 'x-admin-token': adminToken } });
-            if (adminOverview && adminOverview.portalSettings) {
-                portalSettings = Object.assign({}, portalSettings, adminOverview.portalSettings);
-                applyPortalSettings();
-            }
-            renderAdminConsole();
-        } catch (err) { showToast('Session expired.'); signOutAll(); }
+        } catch (err) {
+            showToast(err.message || 'Admin session expired.');
+            signOutAll();
+            return;
+        }
+        if (adminOverview && adminOverview.portalSettings) {
+            portalSettings = Object.assign({}, portalSettings, adminOverview.portalSettings);
+            applyPortalSettings();
+        }
+        renderAdminConsole();
     }
 
     function renderAdminConsole() {
@@ -1832,7 +1848,7 @@
                             '<div><label class="block text-[10px] text-muted mb-1">Candidate</label><select id="adminSchedCidSel" class="w-full border border-line rounded-xl px-2.5 py-2 text-xs bg-surface">' + schedCandOpts + '</select></div>' +
                             '<div><label class="block text-[10px] text-muted mb-1">Interviewer / Panel</label><input id="adminSchedInt" type="text" value="Vforever Tech Panel" class="w-full border border-line rounded-xl px-2.5 py-2 text-xs bg-surface" /></div>' +
                             '<div><label class="block text-[10px] text-muted mb-1">Meeting Link</label><input id="adminSchedMeet" type="url" placeholder="https://meet.google.com/..." class="w-full border border-line rounded-xl px-2.5 py-2 text-xs bg-surface" /></div>' +
-                            '<div><label class="block text-[10px] text-muted mb-1">Status</label><select id="adminSchedStatus" class="w-full border border-line rounded-xl px-2.5 py-2 text-xs bg-surface"><option value="confirmed">Confirm Schedule</option><option value="rescheduled">Rescheduled by Admin</option></select></div>' +
+                            '<div><label class="block text-[10px] text-muted mb-1">Status</label><select id="adminSchedStatus" class="w-full border border-line rounded-xl px-2.5 py-2 text-xs bg-surface"><option value="confirmed">Confirm Schedule</option><option value="rescheduled">Rescheduled &amp; Confirmed</option><option value="reschedule_requested">Ask Employee to Reschedule</option><option value="cancelled">Reject / Cancel</option></select></div>' +
                         '</div>' +
                         renderModernSchedulerWidget('admin', adminSchedDate, adminSchedTime) +
                         '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">' +
@@ -2247,6 +2263,16 @@
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
             if (e.key === 'Escape') { closeCmdPalette(); closeAlertModal(); closeRagDrawer(); }
         });
+
+        var empRefBtn = document.getElementById('empRefreshBtn');
+        if (empRefBtn) {
+            empRefBtn.addEventListener('click', async function () {
+                await Promise.all([refreshCandidateData(), loadPortalSettings(), checkAndShowPendingPmAlerts()]);
+                renderActiveTab();
+                playUiSound('save');
+                showToast('Workspace synced.');
+            });
+        }
 
         document.getElementById('adminSignOutBtn').addEventListener('click', signOutAll);
         var amOut = document.getElementById('adminMobileSignOutBtn');
