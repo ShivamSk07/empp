@@ -154,6 +154,50 @@
     /* ---------------------------------------------------------
        3. UTILITIES & TIMERS
        --------------------------------------------------------- */
+    var _audioCtx = null;
+    function playUiSound(type) {
+        try {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!_audioCtx) _audioCtx = new Ctx();
+            if (_audioCtx.state === 'suspended') _audioCtx.resume();
+            var now = _audioCtx.currentTime;
+            var playTone = function (freq, start, dur, vol, wave) {
+                var osc = _audioCtx.createOscillator();
+                var gain = _audioCtx.createGain();
+                osc.type = wave || 'sine';
+                osc.frequency.setValueAtTime(freq, now + start);
+                gain.gain.setValueAtTime(0.001, now + start);
+                gain.gain.exponentialRampToValueAtTime(vol || 0.08, now + start + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+                osc.connect(gain);
+                gain.connect(_audioCtx.destination);
+                osc.start(now + start);
+                osc.stop(now + start + dur + 0.02);
+            };
+            if (type === 'send') {
+                playTone(587.33, 0, 0.11, 0.07, 'sine');
+                playTone(880, 0.07, 0.16, 0.08, 'sine');
+            } else if (type === 'book') {
+                playTone(523.25, 0, 0.12, 0.07, 'triangle');
+                playTone(659.25, 0.08, 0.12, 0.07, 'triangle');
+                playTone(783.99, 0.16, 0.22, 0.08, 'triangle');
+            } else if (type === 'error') {
+                playTone(220, 0, 0.14, 0.06, 'sawtooth');
+                playTone(185, 0.1, 0.18, 0.05, 'sawtooth');
+            } else {
+                playTone(660, 0, 0.09, 0.06, 'sine');
+            }
+        } catch (e) {}
+    }
+
+    function normalizeExternalUrl(url) {
+        var u = String(url || '').trim();
+        if (!u) return '';
+        if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+        return u;
+    }
+
     function escapeHtml(str) {
         return String(str == null ? '' : str)
             .replace(/&/g, '&amp;')
@@ -301,8 +345,7 @@
        4. COMMAND PALETTE (CTRL+K)
        --------------------------------------------------------- */
     var COMMANDS = [
-        { title: 'Go to Home Overview', hint: 'Dashboard & pipeline', run: function () { switchTab('journey'); } },
-        { title: 'Open Assessment Inspector', hint: 'Tri-source evaluation & PDF', run: function () { switchTab('report'); } },
+        { title: 'Go to Overview', hint: 'Dashboard & pipeline', run: function () { switchTab('journey'); } },
         { title: 'Open Interview Schedule', hint: 'Pick date & time on calendar', run: function () { switchTab('round2'); } },
         { title: 'Open Profile & Vault', hint: 'Resume, College ID & Portfolio', run: function () { switchTab('profile'); } },
         { title: 'Open Help Desk', hint: 'Raise Query or Complaint', run: function () { switchTab('support'); } },
@@ -629,8 +672,8 @@
             openProfileReviewModal();
             return;
         }
-        activeTab = tabName === 'growth' ? 'profile' : tabName;
-        var titles = { journey: 'Home', report: 'Assessment', round2: 'Schedule', profile: 'Profile & Vault', support: 'Help Desk' };
+        activeTab = (tabName === 'growth' || tabName === 'report') ? 'journey' : tabName;
+        var titles = { journey: 'Overview', round2: 'Schedule', profile: 'Profile & Vault', support: 'Help Desk' };
         var titleEl = document.getElementById('desktopPageTitle');
         if (titleEl) titleEl.textContent = titles[activeTab] || 'Workspace';
         document.querySelectorAll('.nav-tab').forEach(function (btn) {
@@ -644,10 +687,10 @@
         var container = document.getElementById('tabContent');
         if (!container || !activeCandidate) return;
         if (activeTab === 'journey') renderHome(container);
-        else if (activeTab === 'report') renderAssessment(container);
         else if (activeTab === 'round2') renderInterviewHub(container);
         else if (activeTab === 'profile') renderVaultProfile(container);
         else if (activeTab === 'support') renderHelpDesk(container);
+        else renderHome(container);
     }
 
     /* ---------------------------------------------------------
@@ -701,14 +744,14 @@
         ];
 
         container.innerHTML =
-            '<div class="space-y-5">' +
+            '<div class="space-y-5 anim-enter">' +
                 '<!-- Executive Hero Card -->' +
                 '<div class="e-card hero-mesh p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">' +
                     '<div class="flex items-start sm:items-center gap-4">' +
-                        '<div class="w-14 h-14 rounded-xl bg-[#0B1F3A] text-white flex items-center justify-center text-lg font-bold shadow-sm shrink-0">' + escapeHtml(getInitials(c.fullName)) + '</div>' +
+                        '<div class="w-14 h-14 rounded-xl bg-ink text-white flex items-center justify-center text-lg font-bold shadow-sm shrink-0">' + escapeHtml(getInitials(c.fullName)) + '</div>' +
                         '<div class="space-y-1.5 min-w-0">' +
                             '<div class="flex flex-wrap items-center gap-2">' +
-                                '<span class="px-2.5 py-0.5 rounded bg-blue-500/10 text-brand border border-blue-500/20 text-[10px] font-semibold tracking-wide">CID ' + escapeHtml(c.cid) + '</span>' +
+                                '<span class="px-2.5 py-0.5 rounded bg-canvas text-ink border border-line text-[10px] font-semibold tracking-wide">CID ' + escapeHtml(c.cid) + '</span>' +
                                 '<span class="px-2.5 py-0.5 rounded bg-canvas border border-line text-[10px] font-medium text-muted">' + escapeHtml(c.role) + '</span>' +
                             '</div>' +
                             '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-ink truncate">Welcome, ' + escapeHtml(c.fullName) + '</h1>' +
@@ -717,77 +760,77 @@
                     '</div>' +
 
                     '<div class="flex flex-wrap items-center gap-3">' +
-                        '<div class="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-surface/90 border border-line">' +
+                        '<div class="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-canvas border border-line">' +
                             '<svg class="w-14 h-14 shrink-0" viewBox="0 0 72 72">' +
                                 '<circle cx="36" cy="36" r="' + ringRadius + '" fill="none" stroke="var(--border-line)" stroke-width="6"></circle>' +
                                 '<circle cx="36" cy="36" r="' + ringRadius + '" fill="none" stroke="var(--brand)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + ringCirc.toFixed(2) + '" stroke-dashoffset="' + ringOffset.toFixed(2) + '" class="gpa-ring-circle"></circle>' +
                                 '<text x="36" y="40" text-anchor="middle" fill="var(--text-ink)" font-size="13" font-weight="700">' + c.calibratedGpa.toFixed(1) + '</text>' +
                             '</svg>' +
                             '<div>' +
-                                '<div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Calibrated GPA</div>' +
+                                '<div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Calibrated Score</div>' +
                                 '<div class="text-sm font-bold text-ink tabular-nums">' + c.calibratedGpa.toFixed(3) + ' / 10</div>' +
                                 '<div class="text-[11px] text-emerald-600 font-medium">Grade ' + escapeHtml(c.grade) + '</div>' +
                             '</div>' +
                         '</div>' +
                         '<div class="flex flex-col gap-2">' +
-                            '<div class="px-3.5 py-1.5 rounded-xl bg-surface/90 border border-line flex items-center justify-between gap-3">' +
+                            '<div class="px-3.5 py-1.5 rounded-lg bg-canvas border border-line flex items-center justify-between gap-3">' +
                                 '<span class="text-[10px] text-muted">Window</span>' +
                                 '<span class="live-countdown-timer text-xs font-semibold tabular-nums text-ink">' + escapeHtml(parts.formatted) + '</span>' +
                             '</div>' +
-                            '<button type="button" id="homeBookBtn" class="px-4 py-2 rounded-xl brand-grad text-white text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer">' + (!booked ? 'Schedule Interview &rarr;' : 'View Schedule &rarr;') + '</button>' +
+                            '<button type="button" id="homeBookBtn" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold shadow-sm cursor-pointer">' + (!booked ? 'Schedule Interview &rarr;' : 'View Schedule &rarr;') + '</button>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +
 
                 (c.profileStatus === 'under_review'
                     ? '<div class="e-card p-4 border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
-                          '<div><div class="text-xs font-semibold text-amber-600">Profile Under Review</div><p class="text-xs text-muted mt-0.5">Your updated profile has been submitted for verification. Only Home is accessible until the Hiring Team approves your profile.</p></div>' +
+                          '<div><div class="text-xs font-semibold text-amber-600">Profile Under Review</div><p class="text-xs text-muted mt-0.5">Your updated profile has been submitted for verification. Only Overview is accessible until the Hiring Team approves your profile.</p></div>' +
                           '<span class="text-[11px] font-semibold px-3 py-1 rounded-full bg-surface border border-amber-500/30 text-amber-600 shrink-0">Under Review</span>' +
                       '</div>'
                     : c.profileStatus === 'changes_requested'
                     ? '<div class="e-card p-4 border-red-500/30 bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
                           '<div><div class="text-xs font-semibold text-red-600">Profile Update Requested</div><p class="text-xs text-muted mt-0.5">Please review the Hiring Team note and update your details in Profile &amp; Vault.</p></div>' +
-                          '<button type="button" data-jump="profile" class="home-jump px-3.5 py-1.5 rounded-xl bg-ink text-white text-xs font-medium shrink-0 cursor-pointer">Update Profile</button>' +
+                          '<button type="button" data-jump="profile" class="home-jump px-3.5 py-1.5 rounded-lg bg-ink text-white text-xs font-medium shrink-0 cursor-pointer">Update Profile</button>' +
                       '</div>'
                     : '') +
 
-                (c.adminRemarks ? '<div class="e-card p-4 border-indigo-500/20 bg-indigo-500/[0.04] flex items-center gap-3 text-xs text-ink"><span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span><div><strong class="font-semibold">Hiring Team Note:</strong> ' + escapeHtml(c.adminRemarks) + '</div></div>' : '') +
+                (c.adminRemarks ? '<div class="e-card p-4 border-l-[3px] border-l-[var(--brand)] text-xs text-ink"><strong class="font-semibold">Hiring Team Note:</strong> ' + escapeHtml(c.adminRemarks) + '</div>' : '') +
 
                 '<!-- 4-Stage Pipeline -->' +
                 '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' + pipelineHtml + '</div>' +
 
                 '<!-- KPI Bento Row -->' +
                 '<div class="grid grid-cols-1 md:grid-cols-3 gap-4">' +
-                    '<div class="e-card p-5 flex flex-col justify-between space-y-4">' +
+                    '<div class="e-card e-card-interactive p-5 flex flex-col justify-between space-y-4">' +
                         '<div class="flex items-center justify-between">' +
-                            '<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span><span class="text-xs font-semibold text-muted">Assessment Matrix</span></div>' +
-                            '<button type="button" data-jump="report" class="home-jump text-[11px] font-semibold text-brand hover:underline cursor-pointer">Inspect &rarr;</button>' +
+                            '<span class="text-xs font-semibold text-muted">Interview Schedule</span>' +
+                            '<button type="button" data-jump="round2" class="home-jump text-[11px] font-semibold text-ink hover:underline cursor-pointer">Open &rarr;</button>' +
                         '</div>' +
                         '<div>' +
-                            '<div class="text-3xl font-bold tracking-tight tabular-nums text-ink">' + c.calibratedGpa.toFixed(3) + '</div>' +
-                            '<div class="text-xs text-muted mt-1">Grade ' + escapeHtml(c.grade) + ' &middot; Practical ' + c.practicalGpa.toFixed(2) + '/10 (45% wt)</div>' +
+                            '<div class="text-lg font-bold text-ink">' + (booked ? escapeHtml(formatNiceDate(booked.scheduledDate)) : 'Not Scheduled') + '</div>' +
+                            '<div class="text-xs text-muted mt-1">' + (booked ? escapeHtml(booked.scheduledTime) + ' IST · ' + escapeHtml(booked.status.replace('_', ' ')) : 'Pick your date & time on calendar') + '</div>' +
                         '</div>' +
                     '</div>' +
 
-                    '<div class="e-card p-5 flex flex-col justify-between space-y-4">' +
+                    '<div class="e-card e-card-interactive p-5 flex flex-col justify-between space-y-4">' +
                         '<div class="flex items-center justify-between">' +
-                            '<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span class="text-xs font-semibold text-muted">Readiness &amp; Vault</span></div>' +
-                            '<button type="button" data-jump="profile" class="home-jump text-[11px] font-semibold text-brand hover:underline cursor-pointer">Manage &rarr;</button>' +
+                            '<span class="text-xs font-semibold text-muted">Readiness &amp; Vault</span>' +
+                            '<button type="button" data-jump="profile" class="home-jump text-[11px] font-semibold text-ink hover:underline cursor-pointer">Manage &rarr;</button>' +
                         '</div>' +
                         '<div class="space-y-2">' +
                             '<div class="flex items-baseline justify-between"><span class="text-3xl font-bold tracking-tight tabular-nums text-ink">' + liveReadiness + '%</span><span class="text-[11px] text-muted">Profile ' + comp.pct + '%</span></div>' +
-                            '<div class="w-full h-1.5 rounded-full bg-canvas overflow-hidden"><div class="h-full rounded-full brand-grad" style="width:' + comp.pct + '%"></div></div>' +
+                            '<div class="w-full h-1.5 rounded-full bg-canvas overflow-hidden"><div class="h-full rounded-full bg-ink transition-all duration-500" style="width:' + comp.pct + '%"></div></div>' +
                         '</div>' +
                     '</div>' +
 
-                    '<div class="e-card p-5 space-y-3">' +
+                    '<div class="e-card e-card-interactive p-5 space-y-3">' +
                         '<div class="flex items-center justify-between">' +
-                            '<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span><span class="text-xs font-semibold text-muted">Live Timeline</span></div>' +
-                            '<button type="button" data-jump="support" class="home-jump text-[11px] font-semibold text-brand hover:underline cursor-pointer">Help Desk &rarr;</button>' +
+                            '<span class="text-xs font-semibold text-muted">Recent Updates</span>' +
+                            '<button type="button" data-jump="support" class="home-jump text-[11px] font-semibold text-ink hover:underline cursor-pointer">Help Desk &rarr;</button>' +
                         '</div>' +
                         '<div class="space-y-3">' +
                             activityItems.map(function (a) {
-                                return '<div class="flex items-start gap-2.5 text-xs"><span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ' + a.dot + '"></span><div class="min-w-0 flex-1"><div class="flex justify-between gap-2"><span class="font-semibold text-ink truncate">' + escapeHtml(a.title) + '</span><span class="text-[10px] text-muted shrink-0">' + escapeHtml(a.time) + '</span></div><p class="text-[11px] text-muted truncate">' + escapeHtml(a.desc) + '</p></div></div>';
+                                return '<div class="flex items-start justify-between gap-2 text-xs border-b border-line pb-2 last:border-b-0 last:pb-0"><div class="min-w-0 flex-1"><div class="font-semibold text-ink truncate">' + escapeHtml(a.title) + '</div><p class="text-[11px] text-muted truncate">' + escapeHtml(a.desc) + '</p></div><span class="text-[10px] text-muted shrink-0">' + escapeHtml(a.time) + '</span></div>';
                             }).join('') +
                         '</div>' +
                     '</div>' +
@@ -798,11 +841,11 @@
                     '<div class="lg:col-span-7 e-card p-5">' +
                         '<div class="flex items-center justify-between mb-3">' +
                             '<h2 class="text-sm font-semibold text-ink">Top Focus Priorities</h2>' +
-                            '<button type="button" data-jump="report" class="home-jump text-[11px] font-semibold text-brand hover:underline cursor-pointer">Full Breakdown &rarr;</button>' +
+                            '<button type="button" data-jump="round2" class="home-jump text-[11px] font-semibold text-ink hover:underline cursor-pointer">Schedule &rarr;</button>' +
                         '</div>' +
                         '<div class="divide-y divide-line">' +
                             c.topPriorities.map(function (p, i) {
-                                return '<div class="py-3 first:pt-0 last:pb-0 flex gap-3"><span class="w-6 h-6 rounded-lg bg-indigo-500/10 text-brand text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">0' + (i + 1) + '</span><div><div class="text-xs font-semibold text-ink">' + escapeHtml(p.title) + '</div><p class="text-xs text-muted mt-0.5 leading-relaxed">' + escapeHtml(p.detail) + '</p></div></div>';
+                                return '<div class="py-3 first:pt-0 last:pb-0 flex gap-3"><span class="w-6 h-6 rounded-md bg-canvas border border-line text-ink text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">0' + (i + 1) + '</span><div><div class="text-xs font-semibold text-ink">' + escapeHtml(p.title) + '</div><p class="text-xs text-muted mt-0.5 leading-relaxed">' + escapeHtml(p.detail) + '</p></div></div>';
                             }).join('') +
                         '</div>' +
                     '</div>' +
@@ -1052,19 +1095,21 @@
         var statusBannerHtml = '';
         if (iv) {
             var isConfirmed = iv.status === 'confirmed' || iv.status === 'rescheduled';
+            var meetHref = normalizeExternalUrl(iv.meetingLink);
             statusBannerHtml =
                 '<div class="e-card p-5 ' + (isConfirmed ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/5') + ' flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
-                    '<div class="space-y-1">' +
+                    '<div class="space-y-1 min-w-0">' +
                         '<div class="text-[11px] font-semibold uppercase tracking-wider ' + (isConfirmed ? 'text-emerald-600' : 'text-amber-600') + '">' +
                             (iv.status === 'confirmed' ? 'Confirmed by Admin' : (iv.status === 'rescheduled' ? 'Rescheduled by Admin' : 'Under Review — Awaiting Admin Confirmation')) +
                         '</div>' +
                         '<div class="text-base font-semibold text-ink">' + escapeHtml(formatNiceDate(iv.scheduledDate)) + ' &middot; ' + escapeHtml(iv.scheduledTime) + ' IST</div>' +
                         '<div class="text-xs text-muted">Panel: ' + escapeHtml(iv.interviewer || 'Vforever Tech Panel') + (iv.adminNote ? ' &middot; Note: ' + escapeHtml(iv.adminNote) : '') + '</div>' +
+                        (isConfirmed && meetHref ? '<div class="text-[11px] text-muted truncate">Meet Link: <a href="' + escapeHtml(meetHref) + '" target="_blank" rel="noopener noreferrer" class="underline text-ink">' + escapeHtml(meetHref) + '</a></div>' : '') +
                     '</div>' +
-                    '<div class="flex flex-wrap gap-2">' +
-                        (isConfirmed ? '<button type="button" id="downloadIcsBtn" class="px-3.5 py-2 rounded-xl bg-surface hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">Download .ics</button>' : '') +
-                        (isConfirmed && iv.meetingLink ? '<a href="' + escapeHtml(iv.meetingLink) + '" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-neutral-800 text-white text-xs font-medium">Join Meeting</a>' : '') +
-                        '<button type="button" id="cancelSlotBtn" class="px-3.5 py-2 rounded-xl bg-surface hover:bg-red-500/10 border border-line text-xs font-medium text-red-600 cursor-pointer">Cancel Request</button>' +
+                    '<div class="flex flex-wrap gap-2 shrink-0">' +
+                        (isConfirmed ? '<button type="button" id="downloadIcsBtn" class="px-3.5 py-2 rounded-lg bg-surface hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">Download .ics</button>' : '') +
+                        (isConfirmed && meetHref ? '<button type="button" id="joinMeetBtn" data-meet-url="' + escapeHtml(meetHref) + '" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Join Meet &rarr;</button>' : '') +
+                        '<button type="button" id="cancelSlotBtn" class="px-3.5 py-2 rounded-lg bg-surface hover:bg-red-500/10 border border-line text-xs font-medium text-red-600 cursor-pointer">Cancel Request</button>' +
                     '</div>' +
                 '</div>';
         }
@@ -1148,12 +1193,24 @@
                     activeCandidate.round2Status = res.round2Status || 'Under Review';
                     updateAlertBadge();
                     renderInterviewHub(document.getElementById('tabContent'));
+                    playUiSound('book');
                     showToast('Schedule submitted for Admin review.');
                 } catch (err) {
+                    playUiSound('error');
                     showToast(err.message || 'Could not submit schedule.');
                 } finally {
                     submitBtn.disabled = false;
                 }
+            });
+        }
+
+        var joinMeetBtn = document.getElementById('joinMeetBtn');
+        if (joinMeetBtn) {
+            joinMeetBtn.addEventListener('click', function () {
+                var url = joinMeetBtn.getAttribute('data-meet-url');
+                if (!url) return showToast('Meeting link not added yet.');
+                playUiSound('book');
+                window.open(url, '_blank', 'noopener,noreferrer');
             });
         }
 
@@ -1436,6 +1493,7 @@
                 });
                 if (res && res.ticket) candidateTickets.unshift(res.ticket);
                 renderHelpDesk(document.getElementById('tabContent'));
+                playUiSound('send');
                 showToast('Submitted to Hiring Support Team.');
             } catch (err) { showToast('Submission failed.'); }
         });
@@ -1453,6 +1511,7 @@
                     });
                     await refreshCandidateData();
                     renderHelpDesk(document.getElementById('tabContent'));
+                    playUiSound('send');
                     showToast('Reply sent.');
                 } catch (err) { showToast(err.message || 'Reply failed.'); }
             });
@@ -1870,6 +1929,7 @@
                 container.querySelectorAll('.admin-status-sel[data-cid="' + cid + '"]').forEach(function (sel) { payload[sel.getAttribute('data-field')] = sel.value; });
                 try {
                     await apiJson('/api/admin/candidate/' + encodeURIComponent(cid), { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
+                    playUiSound('save');
                     showToast('Saved ' + payload.newCid);
                     await loadAndRenderAdmin();
                 } catch (err) { showToast(err.message || 'Update failed'); }
@@ -1910,16 +1970,17 @@
                         scheduledDate: adminSchedDate,
                         scheduledTime: adminSchedTime,
                         interviewer: document.getElementById('adminSchedInt').value.trim(),
-                        meetingLink: document.getElementById('adminSchedMeet').value.trim(),
+                        meetingLink: normalizeExternalUrl(document.getElementById('adminSchedMeet').value),
                         status: document.getElementById('adminSchedStatus').value,
                         adminNote: document.getElementById('adminSchedNote').value.trim()
                     };
                     if (!payload.cid) return showToast('Select a candidate.');
                     try {
                         await apiJson('/api/admin/interview', { method: 'POST', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
+                        playUiSound('book');
                         showToast('Interview scheduled & confirmed.');
                         await loadAndRenderAdmin();
-                    } catch (err) { showToast(err.message || 'Schedule failed.'); }
+                    } catch (err) { playUiSound('error'); showToast(err.message || 'Schedule failed.'); }
                 });
             }
             container.querySelectorAll('.admin-iv-confirm-btn').forEach(function (btn) {
@@ -1927,7 +1988,11 @@
                     var cid = btn.getAttribute('data-iv-confirm');
                     var dt = btn.getAttribute('data-iv-date');
                     var tm = btn.getAttribute('data-iv-time');
-                    await apiJson('/api/admin/interview', { method: 'POST', headers: { 'x-admin-token': adminToken }, body: JSON.stringify({ cid: cid, scheduledDate: dt, scheduledTime: tm, status: 'confirmed' }) });
+                    var existingIv = (adminOverview.interviews || []).find(function (x) { return x.cid === cid; }) || {};
+                    var meetEl = document.getElementById('adminSchedMeet');
+                    var meetUrl = normalizeExternalUrl(existingIv.meetingLink || (meetEl ? meetEl.value : ''));
+                    await apiJson('/api/admin/interview', { method: 'POST', headers: { 'x-admin-token': adminToken }, body: JSON.stringify({ cid: cid, scheduledDate: dt, scheduledTime: tm, meetingLink: meetUrl, status: 'confirmed' }) });
+                    playUiSound('book');
                     showToast('Confirmed interview for ' + cid);
                     await loadAndRenderAdmin();
                 });
@@ -1960,6 +2025,7 @@
             btn.addEventListener('click', async function () {
                 var tid = btn.getAttribute('data-tid');
                 await apiJson('/api/admin/tickets/' + tid, { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify({ status: document.getElementById('tStatus-' + tid).value, adminReply: document.getElementById('tReply-' + tid).value.trim() }) });
+                playUiSound('send');
                 showToast('Response sent.');
                 await loadAndRenderAdmin();
             });
@@ -2003,6 +2069,7 @@
                         headers: { 'x-admin-token': adminToken },
                         body: JSON.stringify({ targetCid: targetCid || null, pmName: pmName, title: title, message: message })
                     });
+                    playUiSound('send');
                     showToast('Forced PM Alert sent!');
                     await loadAndRenderAdmin();
                 } catch (err) { showToast(err.message || 'Failed to send alert'); }
@@ -2037,6 +2104,7 @@
                         portalSettings = res.settings;
                         applyPortalSettings();
                     }
+                    playUiSound('save');
                     showToast('Portal content saved & synced!');
                     await loadAndRenderAdmin();
                 } catch (err) { showToast(err.message || 'Save failed'); }
@@ -2177,6 +2245,7 @@
                         body: JSON.stringify({ cid: activeCID, answer: answer })
                     });
                     pendingPmAlerts.shift();
+                    playUiSound('send');
                     showToast('Response sent to your Product Manager.');
                     showNextForcedPmAlert();
                 } catch (err) {
