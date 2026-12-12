@@ -3,27 +3,38 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Vforever â€” Talent &amp; Hiring Workspace</title>
+    <title>Vforever — Talent &amp; Hiring Workspace</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('vf_theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif']
+                        sans: ['Inter', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
                     },
                     colors: {
-                        canvas: '#FBFBFB',
-                        surface: '#FFFFFF',
-                        line: '#E5E7EB',
-                        ink: '#0A0A0A',
-                        muted: '#6B7280',
-                        subtle: '#9CA3AF'
+                        canvas: 'var(--bg-canvas)',
+                        surface: 'var(--bg-surface)',
+                        line: 'var(--border-line)',
+                        ink: 'var(--text-ink)',
+                        muted: 'var(--text-muted)',
+                        subtle: 'var(--text-subtle)'
                     }
                 }
             }
@@ -31,10 +42,33 @@
     </script>
 
     <style>
+        :root {
+            --bg-canvas: #F8FAFC;
+            --bg-surface: #FFFFFF;
+            --bg-elevated: #F1F5F9;
+            --border-line: #E2E8F0;
+            --text-ink: #0F172A;
+            --text-muted: #64748B;
+            --text-subtle: #94A3B8;
+            --accent-bg: #0F172A;
+            --accent-fg: #FFFFFF;
+        }
+        html.dark {
+            --bg-canvas: #0B0D10;
+            --bg-surface: #13161B;
+            --bg-elevated: #1A1E25;
+            --border-line: #232832;
+            --text-ink: #F1F5F9;
+            --text-muted: #94A3B8;
+            --text-subtle: #64748B;
+            --accent-bg: #F1F5F9;
+            --accent-fg: #0B0D10;
+        }
+
         * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
         html, body {
-            background-color: #FBFBFB;
-            color: #0A0A0A;
+            background-color: var(--bg-canvas);
+            color: var(--text-ink);
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             margin: 0;
             padding: 0;
@@ -44,13 +78,30 @@
         }
         .tabular-nums { font-variant-numeric: tabular-nums; }
         .e-card {
-            background-color: #FFFFFF;
-            border: 1px solid #E5E7EB;
-            border-radius: 12px;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-line);
+            border-radius: 16px;
         }
 
-        #desktopOnlyGate { display: none !important; }
-        #desktopWorkspaceRoot { display: block; }
+        /* Dark mode compatibility overrides for dynamic utility classes */
+        html.dark .bg-white { background-color: var(--bg-surface) !important; }
+        html.dark .bg-white\/85, html.dark .bg-white\/95 { background-color: rgba(19, 22, 27, 0.92) !important; }
+        html.dark .bg-neutral-50, html.dark .bg-neutral-100 { background-color: var(--bg-elevated) !important; }
+        html.dark .border-neutral-300, html.dark .border-neutral-200 { border-color: var(--border-line) !important; }
+        html.dark .text-neutral-700, html.dark .text-neutral-800, html.dark .text-neutral-900 { color: var(--text-ink) !important; }
+        html.dark .text-neutral-500, html.dark .text-neutral-600 { color: var(--text-muted) !important; }
+        html.dark input, html.dark select, html.dark textarea {
+            background-color: var(--bg-elevated);
+            color: var(--text-ink);
+            border-color: var(--border-line);
+        }
+        html.dark .bg-ink {
+            background-color: #F1F5F9 !important;
+            color: #0B0D10 !important;
+        }
+        html.dark .bg-ink.text-white { color: #0B0D10 !important; }
+        html.dark .hover\:bg-neutral-800:hover { background-color: #E2E8F0 !important; }
+        html.dark .hover\:bg-neutral-50:hover, html.dark .hover\:bg-neutral-100:hover { background-color: var(--bg-elevated) !important; }
 
         #loginScreen { display: flex; }
         #appShell { display: none; }
@@ -67,14 +118,17 @@
         .input-invalid { border-color: #DC2626 !important; }
 
         .nav-tab { transition: background-color 0.14s ease, color 0.14s ease; }
-        .top-nav-item.active {
-            background-color: #0A0A0A;
-            color: #FFFFFF;
+        .sidebar-nav-item.active {
+            background-color: var(--bg-elevated);
+            color: var(--text-ink);
+            font-weight: 600;
         }
         .mobile-nav-item.active {
-            background-color: #F3F4F6;
-            color: #0A0A0A;
+            color: var(--text-ink);
             font-weight: 600;
+        }
+        .mobile-nav-item.active .m-nav-pill {
+            background-color: var(--bg-elevated);
         }
 
         .gpa-ring-circle {
@@ -85,7 +139,7 @@
 
         #assistantFab {
             position: fixed;
-            bottom: 76px;
+            bottom: 78px;
             right: 16px;
             z-index: 105;
         }
@@ -99,7 +153,7 @@
         #assistantBackdrop {
             position: fixed;
             inset: 0;
-            background: rgba(10, 10, 10, 0.25);
+            background: rgba(10, 10, 10, 0.35);
             backdrop-filter: blur(2px);
             z-index: 130;
             opacity: 0;
@@ -118,12 +172,12 @@
             max-width: 480px;
             height: min(82dvh, 620px);
             z-index: 140;
-            background-color: #FFFFFF;
-            border-top-left-radius: 16px;
-            border-top-right-radius: 16px;
-            border: 1px solid #E5E7EB;
+            background-color: var(--bg-surface);
+            border-top-left-radius: 18px;
+            border-top-right-radius: 18px;
+            border: 1px solid var(--border-line);
             border-bottom: none;
-            box-shadow: 0 -12px 36px -8px rgba(0, 0, 0, 0.14);
+            box-shadow: 0 -12px 36px -8px rgba(0, 0, 0, 0.2);
             display: flex;
             flex-direction: column;
             transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -138,8 +192,8 @@
                 width: 400px;
                 max-width: 400px;
                 height: min(76dvh, 580px);
-                border-radius: 14px;
-                border-bottom: 1px solid #E5E7EB;
+                border-radius: 16px;
+                border-bottom: 1px solid var(--border-line);
                 transform: translateY(calc(100% + 40px));
             }
             #assistantDrawer.open { transform: translateY(0); }
@@ -149,13 +203,14 @@
             width: 38px;
             height: 22px;
             border-radius: 999px;
-            background: #D1D5DB;
+            background: #CBD5E1;
             position: relative;
             transition: background-color 0.18s ease;
             cursor: pointer;
             flex-shrink: 0;
         }
-        .e-switch.active { background: #0A0A0A; }
+        html.dark .e-switch { background: #334155; }
+        .e-switch.active { background: #10A37F; }
         .e-switch::after {
             content: '';
             position: absolute;
@@ -165,38 +220,16 @@
             height: 18px;
             border-radius: 50%;
             background: #FFFFFF;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
             transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .e-switch.active::after { transform: translateX(16px); }
-
-        input[type="range"].e-slider {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 100%;
-            height: 4px;
-            border-radius: 999px;
-            background: #E5E7EB;
-            outline: none;
-            cursor: pointer;
-        }
-        input[type="range"].e-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            background: #0A0A0A;
-            border: 2px solid #FFFFFF;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-            cursor: pointer;
-        }
 
         #toastContainer {
             position: fixed;
             bottom: 84px;
             left: 50%;
-            z-index: 180;
+            z-index: 220;
             width: 88%;
             max-width: 360px;
             transition: transform 0.2s ease, opacity 0.2s ease;
@@ -209,287 +242,299 @@
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
         @media print {
-            #fixedBottomNav, #assistantFab, #assistantBackdrop, #assistantDrawer, header { display: none !important; }
+            #fixedBottomNav, #assistantFab, #assistantBackdrop, #assistantDrawer, aside, header { display: none !important; }
             body { background: #FFFFFF !important; }
         }
     </style>
 </head>
 <body>
 
-<!-- Desktop-Only Notice (< 1024px) -->
-<div id="desktopOnlyGate" class="min-h-[100dvh] flex-col items-center justify-center p-6 bg-canvas text-center">
-    <div class="max-w-sm w-full e-card p-7 space-y-4">
-        <div class="text-base font-semibold tracking-[-0.03em] text-ink">Vforever</div>
-        <div class="space-y-1.5">
-            <h1 class="text-base font-semibold text-ink">Desktop Browser Required</h1>
-            <p class="text-xs text-muted leading-relaxed">
-                The Vforever Talent &amp; Hiring Workspace is designed exclusively for desktop and laptop displays (1024px or wider).
-            </p>
-        </div>
-        <div class="p-3 rounded-lg bg-canvas border border-line text-[11px] text-muted">
-            Please open this link on a desktop or laptop computer to access your evaluation, interview hub, and workspace.
-        </div>
-    </div>
-</div>
-
 <div id="desktopWorkspaceRoot" class="min-h-[100dvh] bg-canvas">
 
     <!-- =========================================================
-         VIEW 1: 2026 ARCHITECTURAL SPLIT-SCREEN SIGN-IN
+         VIEW 1: OPENAI / GOOGLE-STYLE MINIMAL SIGN-IN
          ========================================================= -->
-    <section id="loginScreen" class="min-h-[100dvh] flex-col lg:flex-row bg-white">
-        <!-- Left Architectural Showcase Panel (Desktop) -->
-        <div class="hidden lg:flex lg:w-[48%] bg-[#0A0A0A] text-white flex-col justify-between p-12 relative overflow-hidden">
-            <div class="absolute inset-0 opacity-[0.07]" style="background-image: linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px); background-size: 48px 48px;"></div>
+    <section id="loginScreen" class="min-h-[100dvh] flex-col justify-between px-4 py-6 sm:px-8 bg-canvas">
+        <div class="max-w-5xl w-full mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center text-xs font-bold tracking-tight">V</div>
+                <span id="loginBrandWordmark" class="text-base font-semibold tracking-[-0.02em] text-ink">Vforever</span>
+                <span id="loginPortalBadge" class="text-[11px] font-medium text-muted border border-line bg-surface px-2 py-0.5 rounded-full">Talent Portal</span>
+            </div>
+            <button type="button" class="theme-toggle-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-line text-xs font-medium text-ink hover:bg-neutral-50 cursor-pointer" aria-label="Toggle theme">
+                <span class="theme-icon">☾</span>
+                <span class="theme-label hidden sm:inline">Dark</span>
+            </button>
+        </div>
 
-            <div class="relative z-10 flex items-center justify-between">
-                <span id="loginBrandWordmark" class="text-lg font-semibold tracking-[-0.03em] text-white">Vforever</span>
-                <span id="loginPortalBadge" class="text-[11px] font-medium text-neutral-400 border border-neutral-800 px-2.5 py-1 rounded-md">Talent Portal</span>
+        <div class="my-auto w-full max-w-[420px] mx-auto py-8 space-y-6">
+            <div class="text-center space-y-2">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-line text-[11px] font-medium text-muted">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>Candidate &amp; Operations Workspace</span>
+                </div>
+                <h1 id="loginTitleEl" class="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-ink">
+                    Sign in to your workspace
+                </h1>
+                <p id="loginSubtitleEl" class="text-xs sm:text-sm text-muted leading-relaxed">
+                    Enter your assigned Candidate ID and password to continue.
+                </p>
             </div>
 
-            <div class="relative z-10 max-w-md space-y-6">
-                <h1 class="text-4xl font-semibold tracking-[-0.035em] leading-[1.12] text-white">
-                    Where engineering talent meets real-world execution.
-                </h1>
-                <p class="text-sm text-neutral-400 leading-relaxed">
-                    Sign in to your candidate workspace to track your hiring pipeline, inspect tri-source evaluations, schedule interviews, and manage your verified profile.
-                </p>
-                <div class="grid grid-cols-1 gap-3 pt-2">
-                    <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                        <span class="text-xs font-medium text-neutral-200">Tri-Source Evaluation Matrix</span>
-                        <span class="text-[11px] text-neutral-500">Live Insights</span>
-                    </div>
-                    <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                        <span class="text-xs font-medium text-neutral-200">Real-Time Interview Scheduling</span>
-                        <span class="text-[11px] text-neutral-500">Calendar Sync</span>
-                    </div>
-                    <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                        <span class="text-xs font-medium text-neutral-200">Verified Document Vault &amp; Support</span>
-                        <span class="text-[11px] text-neutral-500">Direct Desk</span>
+            <div id="loginBox" class="e-card p-6 sm:p-7 space-y-4 shadow-sm">
+                <div>
+                    <label for="cidInput" class="block text-xs font-medium text-ink mb-1.5">Candidate ID</label>
+                    <input
+                        id="cidInput"
+                        type="text"
+                        maxlength="24"
+                        autocomplete="username"
+                        placeholder="Enter Candidate ID"
+                        class="w-full bg-surface border border-line focus:border-ink rounded-xl py-2.5 px-3.5 text-sm font-medium tracking-wide tabular-nums text-ink placeholder:text-subtle placeholder:font-normal placeholder:tracking-normal outline-none transition-colors"
+                    />
+                </div>
+
+                <div>
+                    <label for="passwordInput" class="block text-xs font-medium text-ink mb-1.5">Password</label>
+                    <div class="relative">
+                        <input
+                            id="passwordInput"
+                            type="password"
+                            autocomplete="current-password"
+                            placeholder="Enter your password"
+                            class="w-full bg-surface border border-line focus:border-ink rounded-xl py-2.5 pl-3.5 pr-16 text-sm text-ink placeholder:text-subtle outline-none transition-colors"
+                        />
+                        <button
+                            type="button"
+                            id="togglePasswordBtn"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-muted hover:text-ink px-2 py-1 rounded-lg cursor-pointer"
+                        >Show</button>
                     </div>
                 </div>
-            </div>
 
-            <div class="relative z-10 flex items-center justify-between text-xs text-neutral-500">
-                <span>Vforever Engineering</span>
-                <span>hiring@vforever.in</span>
+                <div id="loginErrorBox" style="display: none;" class="rounded-xl bg-red-500/10 border border-red-500/30 px-3.5 py-2.5">
+                    <div id="loginErrorTitle" class="text-xs font-semibold text-red-600">Sign-in Failed</div>
+                    <div id="loginErrorMsg" class="text-[11px] text-red-600/90 mt-0.5 leading-snug">Please check your credentials.</div>
+                </div>
+
+                <button
+                    type="button"
+                    id="signInBtn"
+                    class="w-full py-2.5 px-4 rounded-xl bg-ink hover:bg-neutral-800 text-white text-sm font-medium transition-colors cursor-pointer"
+                >
+                    Continue
+                </button>
             </div>
         </div>
 
-        <!-- Right Sign-In Form Surface -->
-        <div class="flex-1 flex flex-col justify-between px-6 py-8 md:px-14 bg-canvas">
-            <div class="flex lg:hidden items-center justify-between">
-                <span class="text-base font-semibold tracking-[-0.03em] text-ink">Vforever</span>
-                <span class="text-[11px] font-medium text-muted border border-line bg-white px-2 py-0.5 rounded">Careers</span>
-            </div>
-
-            <div class="my-auto w-full max-w-[380px] mx-auto py-10">
-                <div class="mb-7">
-                    <div class="text-[11px] font-medium uppercase tracking-widest text-muted mb-1.5">Candidate Access</div>
-                    <h2 id="loginTitleEl" class="text-2xl font-semibold tracking-[-0.03em] text-ink">
-                        Sign in to your workspace
-                    </h2>
-                    <p id="loginSubtitleEl" class="text-xs text-muted mt-1.5 leading-relaxed">
-                        Enter your assigned Candidate ID and password to continue.
-                    </p>
-                </div>
-
-                <div id="loginBox" class="e-card p-6 space-y-4 shadow-sm">
-                    <div>
-                        <label for="cidInput" class="block text-xs font-medium text-ink mb-1.5">Candidate ID</label>
-                        <input
-                            id="cidInput"
-                            type="text"
-                            maxlength="24"
-                            autocomplete="username"
-                            placeholder="Enter 6-digit CID"
-                            class="w-full bg-white border border-neutral-300 focus:border-ink focus:ring-1 focus:ring-ink rounded-lg py-2.5 px-3 text-sm font-medium tracking-wider tabular-nums text-ink placeholder:text-subtle placeholder:font-normal placeholder:tracking-normal outline-none transition-colors"
-                        />
-                    </div>
-
-                    <div>
-                        <label for="passwordInput" class="block text-xs font-medium text-ink mb-1.5">Password</label>
-                        <div class="relative">
-                            <input
-                                id="passwordInput"
-                                type="password"
-                                autocomplete="current-password"
-                                placeholder="Enter your password"
-                                class="w-full bg-white border border-neutral-300 focus:border-ink focus:ring-1 focus:ring-ink rounded-lg py-2.5 pl-3 pr-14 text-sm text-ink placeholder:text-subtle outline-none transition-colors"
-                            />
-                            <button
-                                type="button"
-                                id="togglePasswordBtn"
-                                class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-medium text-muted hover:text-ink cursor-pointer"
-                            >
-                                Show
-                            </button>
-                        </div>
-                    </div>
-
-                    <div id="loginErrorBox" role="alert" aria-live="assertive" style="display: none;" class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 space-y-0.5">
-                        <div id="loginErrorTitle" class="text-xs font-semibold"></div>
-                        <p id="loginErrorMsg" class="text-xs leading-snug"></p>
-                    </div>
-
-                    <button type="button" id="signInBtn" class="w-full bg-ink hover:bg-neutral-800 text-white font-medium text-sm py-2.5 px-4 rounded-lg transition-colors cursor-pointer">
-                        Continue to Workspace
-                    </button>
-                </div>
-
-                <p class="text-center text-[11px] text-muted mt-5">
-                    Need help signing in? <a href="mailto:hiring@vforever.in" class="font-medium text-ink underline underline-offset-2">hiring@vforever.in</a>
-                </p>
-            </div>
-
-            <div class="text-center lg:text-left text-[11px] text-subtle">
-                Protected by Vforever Talent Systems
-            </div>
+        <div class="max-w-5xl w-full mx-auto flex items-center justify-between text-[11px] text-muted">
+            <span>Vforever Engineering</span>
+            <span>hiring@vforever.in</span>
         </div>
     </section>
 
     <!-- =========================================================
-         VIEW 2: 2026 TOP-COMMAND WORKSPACE (#appShell)
+         VIEW 2: GOOGLE / OPENAI SIDEBAR WORKSPACE (#appShell)
          ========================================================= -->
-    <div id="appShell" class="min-h-[100dvh] flex-col">
-        <!-- Sticky Glassmorphic Command Header -->
-        <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-line">
-            <div class="max-w-[1240px] mx-auto px-4 lg:px-8 h-14 flex items-center justify-between gap-4">
-                <!-- Left: Clean Wordmark (No V-Box) -->
-                <div class="flex items-center gap-3 shrink-0">
-                    <span id="appBrandWordmark" class="text-base font-semibold tracking-[-0.03em] text-ink">Vforever</span>
-                    <span id="appPortalBadge" class="hidden sm:inline-block text-[11px] font-medium text-muted border border-line bg-canvas px-2 py-0.5 rounded">Talent</span>
+    <div id="appShell" class="min-h-[100dvh] flex-col lg:flex-row bg-canvas">
+        <!-- Desktop Left Sidebar Rail (lg+) -->
+        <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:shrink-0 bg-surface border-r border-line sticky top-0 h-[100dvh] p-4 justify-between">
+            <div class="space-y-6">
+                <div class="flex items-center justify-between px-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-7 h-7 rounded-lg bg-ink text-white flex items-center justify-center text-xs font-bold">V</div>
+                        <span id="appBrandWordmark" class="text-sm font-semibold tracking-[-0.02em] text-ink">Vforever</span>
+                    </div>
+                    <span id="appPortalBadge" class="text-[10px] font-medium text-muted border border-line bg-canvas px-2 py-0.5 rounded-full">Talent</span>
                 </div>
 
-                <!-- Center: Segmented Top Navigation (Desktop) -->
-                <nav class="hidden lg:flex items-center gap-1 bg-canvas border border-line rounded-lg p-1" aria-label="Primary navigation">
-                    <button type="button" data-tab="journey" class="nav-tab top-nav-item active px-3 py-1 rounded-md text-xs font-medium text-muted hover:text-ink cursor-pointer">Home</button>
-                    <button type="button" data-tab="report" class="nav-tab top-nav-item px-3 py-1 rounded-md text-xs font-medium text-muted hover:text-ink cursor-pointer">Assessment</button>
-                    <button type="button" data-tab="round2" class="nav-tab top-nav-item px-3 py-1 rounded-md text-xs font-medium text-muted hover:text-ink cursor-pointer">Interview Hub</button>
-                    <button type="button" data-tab="growth" class="nav-tab top-nav-item px-3 py-1 rounded-md text-xs font-medium text-muted hover:text-ink cursor-pointer">Prep Studio</button>
-                    <button type="button" data-tab="profile" class="nav-tab top-nav-item px-3 py-1 rounded-md text-xs font-medium text-muted hover:text-ink cursor-pointer">Vault &amp; Profile</button>
-                    <button type="button" data-tab="support" class="nav-tab top-nav-item px-3 py-1 rounded-md text-xs font-medium text-muted hover:text-ink cursor-pointer">Help Desk</button>
+                <nav class="space-y-1" aria-label="Sidebar navigation">
+                    <button type="button" data-tab="journey" class="nav-tab sidebar-nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg>
+                        <span>Home</span>
+                    </button>
+                    <button type="button" data-tab="report" class="nav-tab sidebar-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                        <span>Assessment</span>
+                    </button>
+                    <button type="button" data-tab="round2" class="nav-tab sidebar-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span>Schedule</span>
+                    </button>
+                    <button type="button" data-tab="profile" class="nav-tab sidebar-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                        <span>Profile &amp; Vault</span>
+                    </button>
+                    <button type="button" data-tab="support" class="nav-tab sidebar-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-muted hover:text-ink cursor-pointer text-left">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                        <span>Help Desk</span>
+                    </button>
                 </nav>
+            </div>
 
-                <!-- Right: Command Search + Alerts + Candidate Menu -->
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" id="cmdPaletteBtn" class="hidden md:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-xs text-muted cursor-pointer">
-                        <span>Quick Jump</span>
-                        <kbd class="text-[10px] font-mono bg-white border border-line px-1.5 py-0.2 rounded text-ink">Ctrl K</kbd>
+            <div class="space-y-2.5 pt-4 border-t border-line">
+                <div class="px-3 py-2 rounded-xl bg-canvas border border-line">
+                    <div class="text-[10px] uppercase tracking-wider text-muted">Signed in as</div>
+                    <div id="headerCandidatePill" class="text-xs font-semibold text-ink truncate mt-0.5">Candidate</div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" class="theme-toggle-btn flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-canvas hover:bg-neutral-100 border border-line text-xs font-medium text-ink cursor-pointer">
+                        <span class="theme-icon">☾</span>
+                        <span class="theme-label">Dark</span>
                     </button>
-
-                    <button type="button" id="headerAlertsBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">
-                        <span>Alerts</span>
-                        <span id="headerAlertCount" class="hidden px-1.5 py-0.2 rounded bg-ink text-white text-[10px] font-semibold tabular-nums">0</span>
-                    </button>
-
-                    <div class="hidden sm:flex items-center gap-2 pl-2 border-l border-line">
-                        <span id="headerCandidatePill" class="text-xs font-medium text-ink truncate max-w-[150px]">Candidate</span>
-                        <button type="button" id="headerSignOutBtn" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-neutral-50 border border-line text-xs font-medium text-muted hover:text-ink cursor-pointer">
-                            Sign out
-                        </button>
-                    </div>
-                    <button type="button" id="mobileSignOutBtn" class="sm:hidden px-2.5 py-1.5 rounded-lg bg-white border border-line text-xs font-medium text-muted cursor-pointer">
-                        Exit
+                    <button type="button" id="headerSignOutBtn" class="flex-1 px-3 py-2 rounded-xl bg-canvas hover:bg-neutral-100 border border-line text-xs font-medium text-muted hover:text-ink cursor-pointer">
+                        Sign out
                     </button>
                 </div>
             </div>
-        </header>
+        </aside>
 
-        <!-- Live Announcement Banner (Controlled by Admin) -->
-        <div id="portalAnnouncementBar" class="hidden bg-ink text-white text-xs px-4 py-2 text-center font-medium"></div>
+        <!-- Main Workspace Column -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Top Utility Header -->
+            <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-line">
+                <div class="max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 lg:hidden min-w-0">
+                        <div class="w-7 h-7 rounded-lg bg-ink text-white flex items-center justify-center text-xs font-bold shrink-0">V</div>
+                        <span id="mobileBrandWordmark" class="text-sm font-semibold text-ink truncate">Vforever</span>
+                    </div>
+                    <div class="hidden lg:flex items-center gap-2 text-xs text-muted">
+                        <span id="desktopPageTitle" class="font-semibold text-ink">Home</span>
+                    </div>
 
-        <!-- Main Content Workspace -->
-        <main id="tabContent" class="flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-14"></main>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" id="cmdPaletteBtn" class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-canvas hover:bg-neutral-100 border border-line text-xs text-muted cursor-pointer">
+                            <span>Search / Jump</span>
+                            <kbd class="text-[10px] font-mono bg-surface border border-line px-1.5 rounded text-ink">Ctrl K</kbd>
+                        </button>
+                        <button type="button" id="headerAlertsBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">
+                            <span>Alerts</span>
+                            <span id="headerAlertCount" class="hidden px-1.5 py-0.2 rounded-full bg-ink text-white text-[10px] font-semibold tabular-nums">0</span>
+                        </button>
+                        <button type="button" class="lg:hidden theme-toggle-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface border border-line text-xs text-ink cursor-pointer" aria-label="Toggle theme">
+                            <span class="theme-icon">☾</span>
+                        </button>
+                        <button type="button" id="mobileSignOutBtn" class="lg:hidden px-2.5 py-1.5 rounded-full bg-surface border border-line text-[11px] font-medium text-muted cursor-pointer">
+                            Exit
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Live Announcement Banner (Controlled by Admin) -->
+            <div id="portalAnnouncementBar" class="hidden bg-ink text-white text-xs px-4 py-2 text-center font-medium"></div>
+
+            <!-- Main Content Area -->
+            <main id="tabContent" class="flex-1 w-full max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 lg:pb-14"></main>
+        </div>
 
         <!-- Mobile Bottom Navigation (< 1024px) -->
         <nav id="fixedBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-line px-1.5 py-1.5 pb-[calc(6px+env(safe-area-inset-bottom,0px))]" aria-label="Mobile navigation">
-            <div class="grid grid-cols-6 gap-1">
-                <button type="button" data-tab="journey" class="nav-tab mobile-nav-item active flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Home</button>
-                <button type="button" data-tab="report" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Score</button>
-                <button type="button" data-tab="round2" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Slots</button>
-                <button type="button" data-tab="growth" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Prep</button>
-                <button type="button" data-tab="profile" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Vault</button>
-                <button type="button" data-tab="support" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-medium text-muted cursor-pointer">Help</button>
+            <div class="grid grid-cols-5 gap-1">
+                <button type="button" data-tab="journey" class="nav-tab mobile-nav-item active flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                    <span class="m-nav-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg></span>
+                    <span>Home</span>
+                </button>
+                <button type="button" data-tab="report" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                    <span class="m-nav-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg></span>
+                    <span>Score</span>
+                </button>
+                <button type="button" data-tab="round2" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                    <span class="m-nav-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></span>
+                    <span>Schedule</span>
+                </button>
+                <button type="button" data-tab="profile" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                    <span class="m-nav-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg></span>
+                    <span>Profile</span>
+                </button>
+                <button type="button" data-tab="support" class="nav-tab mobile-nav-item flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                    <span class="m-nav-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg></span>
+                    <span>Help</span>
+                </button>
             </div>
         </nav>
 
-        <button type="button" id="assistantFab" class="bg-ink hover:bg-neutral-800 text-white rounded-full shadow-md px-4 py-2 text-xs font-medium cursor-pointer">
-            Ask Assistant
+        <button type="button" id="assistantFab" class="bg-ink hover:bg-neutral-800 text-white rounded-full shadow-lg px-4 py-2.5 text-xs font-medium cursor-pointer flex items-center gap-1.5">
+            <span>Ask Assistant</span>
         </button>
 
         <div id="assistantBackdrop"></div>
         <aside id="assistantDrawer" aria-label="Vforever Assistant">
-            <div class="px-5 py-3.5 bg-white border-b border-line rounded-t-[16px] md:rounded-t-[14px] flex items-center justify-between gap-2 shrink-0">
+            <div class="px-5 py-3.5 bg-surface border-b border-line rounded-t-[18px] md:rounded-t-[16px] flex items-center justify-between gap-2 shrink-0">
                 <div class="min-w-0">
                     <h3 class="text-sm font-semibold text-ink truncate">Vforever Assistant</h3>
-                    <p id="ragModeSubtitle" class="text-[11px] text-muted mt-0.5 truncate">Grounded in your evaluation &amp; guide</p>
+                    <p id="ragModeSubtitle" class="text-[11px] text-muted mt-0.5 truncate">Grounded in your evaluation &amp; schedule</p>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" id="ragClearBtn" class="px-2.5 py-1 rounded-md bg-canvas hover:bg-neutral-100 border border-line text-[11px] font-medium text-muted hover:text-ink cursor-pointer">Clear</button>
-                    <button type="button" id="ragCloseBtn" class="px-3 py-1 rounded-md bg-ink hover:bg-neutral-800 text-[11px] font-medium text-white cursor-pointer">Close</button>
+                    <button type="button" id="ragClearBtn" class="px-2.5 py-1 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-[11px] font-medium text-muted hover:text-ink cursor-pointer">Clear</button>
+                    <button type="button" id="ragCloseBtn" class="px-3 py-1 rounded-lg bg-ink hover:bg-neutral-800 text-[11px] font-medium text-white cursor-pointer">Close</button>
                 </div>
             </div>
             <div id="ragMessages" class="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-canvas"></div>
-            <div class="px-4 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom,0px))] md:rounded-b-[14px] bg-white border-t border-line shrink-0 space-y-2.5">
+            <div class="px-4 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom,0px))] md:rounded-b-[16px] bg-surface border-t border-line shrink-0 space-y-2.5">
                 <div id="ragQuickPrompts" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
                 <div class="flex items-center gap-2">
-                    <input id="ragInput" type="text" placeholder="Ask about your GPA, schedule, or role terms..." class="flex-1 bg-canvas border border-line focus:bg-white focus:border-ink rounded-lg px-3 py-2 text-xs text-ink outline-none" />
-                    <button type="button" id="ragSendBtn" class="px-3.5 py-2 rounded-lg bg-ink hover:bg-neutral-800 text-white text-xs font-medium shrink-0 cursor-pointer">Send</button>
+                    <input id="ragInput" type="text" placeholder="Ask about your GPA, schedule, or profile..." class="flex-1 bg-canvas border border-line focus:bg-surface focus:border-ink rounded-xl px-3 py-2 text-xs text-ink outline-none" />
+                    <button type="button" id="ragSendBtn" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-neutral-800 text-white text-xs font-medium shrink-0 cursor-pointer">Send</button>
                 </div>
             </div>
         </aside>
     </div>
 
     <!-- =========================================================
-         VIEW 3: HIDDEN OPERATIONS CONSOLE (#adminShell)
+         VIEW 3: OPERATIONS CONSOLE (#adminShell)
          ========================================================= -->
     <div id="adminShell" class="min-h-[100dvh] flex-col bg-canvas">
-        <header class="sticky top-0 z-30 h-14 bg-white border-b border-line">
-            <div class="max-w-[1240px] mx-auto px-4 lg:px-8 h-full flex items-center justify-between gap-3">
+        <header class="sticky top-0 z-30 h-14 bg-white/85 backdrop-blur-xl border-b border-line">
+            <div class="max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5">
-                    <span class="text-base font-semibold tracking-[-0.03em] text-ink">Vforever</span>
-                    <span class="text-[11px] font-medium text-muted border border-line bg-canvas px-2 py-0.5 rounded">Operations</span>
+                    <div class="w-7 h-7 rounded-lg bg-ink text-white flex items-center justify-center text-xs font-bold">V</div>
+                    <span class="text-sm sm:text-base font-semibold tracking-[-0.02em] text-ink">Vforever</span>
+                    <span class="text-[10px] sm:text-[11px] font-medium text-muted border border-line bg-canvas px-2 py-0.5 rounded-full">Admin Console</span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" id="adminRefreshBtn" class="px-3 py-1.5 rounded-lg bg-white hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">Refresh</button>
-                    <button type="button" id="adminSignOutBtn" class="px-3 py-1.5 rounded-lg bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">Sign out</button>
+                    <button type="button" class="theme-toggle-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface border border-line text-xs font-medium text-ink cursor-pointer" aria-label="Toggle theme">
+                        <span class="theme-icon">☾</span>
+                        <span class="theme-label hidden sm:inline">Dark</span>
+                    </button>
+                    <button type="button" id="adminRefreshBtn" class="px-3 py-1.5 rounded-full bg-surface hover:bg-neutral-50 border border-line text-xs font-medium text-ink cursor-pointer">Sync</button>
+                    <button type="button" id="adminSignOutBtn" class="px-3 py-1.5 rounded-full bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">Sign out</button>
                 </div>
             </div>
         </header>
-        <main id="adminContent" class="flex-1 w-full max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5"></main>
+        <main id="adminContent" class="flex-1 w-full max-w-[1240px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5"></main>
     </div>
 
 </div>
 
 <!-- Command Palette Modal (Ctrl+K) -->
-<div id="cmdPaletteModal" style="display: none;" class="fixed inset-0 z-[170] flex items-start justify-center pt-20 p-4 bg-black/30 backdrop-blur-[2px]">
-    <div class="w-full max-w-lg bg-white border border-line rounded-xl shadow-2xl overflow-hidden">
+<div id="cmdPaletteModal" style="display: none;" class="fixed inset-0 z-[170] flex items-start justify-center pt-20 p-4 bg-black/40 backdrop-blur-[2px]">
+    <div class="w-full max-w-lg bg-surface border border-line rounded-2xl shadow-2xl overflow-hidden">
         <div class="px-4 py-3 border-b border-line flex items-center gap-2">
-            <input id="cmdSearchInput" type="text" placeholder="Type a command or section (e.g. Assessment, Slot, Quiz, Vault)..." class="w-full text-xs text-ink outline-none placeholder:text-subtle" />
-            <button type="button" id="cmdCloseBtn" class="text-[11px] text-muted hover:text-ink px-2 py-0.5 rounded border border-line cursor-pointer">Esc</button>
+            <input id="cmdSearchInput" type="text" placeholder="Type a command or section (e.g. Assessment, Schedule, Vault)..." class="w-full bg-transparent text-xs text-ink outline-none placeholder:text-subtle" />
+            <button type="button" id="cmdCloseBtn" class="text-[11px] text-muted hover:text-ink px-2 py-0.5 rounded-lg border border-line cursor-pointer">Esc</button>
         </div>
         <div id="cmdResultsList" class="max-h-72 overflow-y-auto divide-y divide-line"></div>
     </div>
 </div>
 
 <!-- Popup Alert Modal -->
-<div id="alertPopupModal" style="display: none;" class="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/30 backdrop-blur-[2px]">
-    <div class="w-full max-w-md bg-white border border-line rounded-xl shadow-xl overflow-hidden">
+<div id="alertPopupModal" style="display: none;" class="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
+    <div class="w-full max-w-md bg-surface border border-line rounded-2xl shadow-xl overflow-hidden">
         <div class="px-5 py-3.5 bg-canvas border-b border-line flex items-center justify-between gap-2">
             <div>
                 <h3 class="text-sm font-semibold text-ink">Action Reminders</h3>
                 <p class="text-[11px] text-muted">Important updates for your application</p>
             </div>
-            <button type="button" id="alertModalCloseBtn" class="px-2.5 py-1 rounded-md bg-white border border-line text-xs font-medium text-muted hover:text-ink cursor-pointer">Close</button>
+            <button type="button" id="alertModalCloseBtn" class="px-2.5 py-1 rounded-lg bg-surface border border-line text-xs font-medium text-muted hover:text-ink cursor-pointer">Close</button>
         </div>
         <div id="alertModalBody" class="p-5 space-y-3 max-h-[75dvh] overflow-y-auto"></div>
     </div>
 </div>
 
 <!-- Profile Under Review Lock Modal -->
-<div id="profileReviewModal" style="display: none;" class="fixed inset-0 z-[175] flex items-center justify-center p-4 bg-black/35 backdrop-blur-[2px]">
-    <div class="w-full max-w-md bg-white border border-line rounded-xl shadow-xl overflow-hidden">
+<div id="profileReviewModal" style="display: none;" class="fixed inset-0 z-[175] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-md bg-surface border border-line rounded-2xl shadow-xl overflow-hidden">
         <div class="px-5 py-4 border-b border-line bg-canvas">
             <h3 class="text-sm font-semibold text-ink">Profile Under Review</h3>
             <p class="text-[11px] text-muted mt-0.5">Temporary access restriction</p>
@@ -501,23 +546,22 @@
             <p class="text-xs text-muted leading-relaxed">
                 While your profile is in review, only the <strong class="text-ink">Home</strong> overview is accessible. All other sections will unlock automatically once your profile is approved.
             </p>
-            <button type="button" id="profileReviewCloseBtn" class="w-full py-2 px-4 rounded-lg bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">
+            <button type="button" id="profileReviewCloseBtn" class="w-full py-2.5 px-4 rounded-xl bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">
                 Return to Home
             </button>
         </div>
     </div>
 </div>
 
-<!-- Floating Toast -->
-<!-- Forced Product Manager Alert Modal (Cannot be dismissed without answering) -->
-<div id="pmForcedModal" style="display: none;" class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-[3px]">
-    <div class="w-full max-w-md bg-white border border-line rounded-xl shadow-2xl overflow-hidden">
+<!-- Forced Product Manager Alert Modal -->
+<div id="pmForcedModal" style="display: none;" class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/65 backdrop-blur-[3px]">
+    <div class="w-full max-w-md bg-surface border border-line rounded-2xl shadow-2xl overflow-hidden">
         <div class="px-5 py-4 bg-ink text-white flex items-center justify-between gap-2">
             <div>
-                <div class="text-[10px] font-semibold uppercase tracking-widest text-neutral-300">Mandatory Action Required</div>
+                <div class="text-[10px] font-semibold uppercase tracking-widest opacity-75">Mandatory Action Required</div>
                 <h3 id="pmForcedSender" class="text-sm font-semibold mt-0.5">Message from Product Manager</h3>
             </div>
-            <span class="px-2 py-0.5 rounded bg-white/15 text-[10px] font-medium">PM Alert</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-medium">PM Alert</span>
         </div>
         <div class="p-5 space-y-4">
             <div class="space-y-1.5">
@@ -526,9 +570,9 @@
             </div>
             <div class="space-y-1.5">
                 <label for="pmForcedAnswer" class="block text-xs font-medium text-ink">Your Response <span class="text-red-600">*</span></label>
-                <textarea id="pmForcedAnswer" rows="3" placeholder="Type your response to your Product Manager..." class="w-full bg-canvas border border-neutral-300 focus:bg-white focus:border-ink rounded-lg p-2.5 text-xs text-ink outline-none"></textarea>
+                <textarea id="pmForcedAnswer" rows="3" placeholder="Type your response to your Product Manager..." class="w-full bg-canvas border border-line focus:bg-surface focus:border-ink rounded-xl p-3 text-xs text-ink outline-none"></textarea>
             </div>
-            <button type="button" id="pmForcedSubmitBtn" class="w-full py-2.5 px-4 rounded-lg bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">
+            <button type="button" id="pmForcedSubmitBtn" class="w-full py-2.5 px-4 rounded-xl bg-ink hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer">
                 Submit Response &amp; Continue
             </button>
         </div>
@@ -536,9 +580,7 @@
 </div>
 
 <div id="toastContainer" class="toast-hidden">
-    <div class="bg-ink text-white px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2.5">
-        <span id="toastMessage" class="text-xs font-medium leading-snug">Saved.</span>
-    </div>
+    <div id="toastText" class="bg-ink text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg text-center"></div>
 </div>
 
 <script src="/hiring/app.js"></script>

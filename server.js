@@ -117,7 +117,7 @@ function mapSlotRow(row) {
     };
 }
 
-function mapTicketRow(row) {
+function mapTicketRow(row, messages) {
     return {
         id: row.id,
         cid: row.cid,
@@ -127,8 +127,25 @@ function mapTicketRow(row) {
         message: row.message,
         status: row.status,
         adminReply: row.admin_reply || '',
+        messages: Array.isArray(messages) ? messages : [],
         repliedAt: row.replied_at ? new Date(row.replied_at).toISOString() : null,
         createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null
+    };
+}
+
+function mapInterviewRow(row) {
+    return {
+        id: row.id,
+        cid: row.cid,
+        candidateName: row.candidate_name || undefined,
+        scheduledDate: row.scheduled_date,
+        scheduledTime: row.scheduled_time,
+        interviewer: row.interviewer || 'Vforever Tech Panel',
+        meetingLink: row.meeting_link || '',
+        status: row.status,
+        requestedBy: row.requested_by || 'candidate',
+        adminNote: row.admin_note || '',
         updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null
     };
 }
@@ -269,6 +286,32 @@ async function initDb() {
             answer TEXT NOT NULL,
             responded_at TIMESTAMPTZ DEFAULT NOW(),
             UNIQUE(alert_id, cid)
+        );
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS interviews (
+            id SERIAL PRIMARY KEY,
+            cid TEXT NOT NULL UNIQUE REFERENCES candidates(cid) ON UPDATE CASCADE ON DELETE CASCADE,
+            scheduled_date TEXT NOT NULL,
+            scheduled_time TEXT NOT NULL,
+            interviewer TEXT DEFAULT 'Vforever Tech Panel',
+            meeting_link TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'under_review' CHECK (status IN ('under_review', 'confirmed', 'rescheduled', 'cancelled')),
+            requested_by TEXT NOT NULL DEFAULT 'candidate' CHECK (requested_by IN ('candidate', 'admin')),
+            admin_note TEXT DEFAULT '',
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS ticket_messages (
+            id SERIAL PRIMARY KEY,
+            ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+            sender_role TEXT NOT NULL CHECK (sender_role IN ('admin', 'candidate')),
+            sender_name TEXT DEFAULT '',
+            message TEXT NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW()
         );
     `);
 
@@ -545,6 +588,94 @@ app.post('/api/slots/cancel', async (req, res) => {
     }
 });
 
+async function attachTicketMessages(ticketRows) {
+    if (!ticketRows.length) return [];
+    const ids = ticketRows.map((t) => t.id);
+    const msgsRes = await pool.query(
+        `SELECT * FROM ticket_messages WHERE ticket_id = ANY($1::int[]) ORDER BY created_at ASC, id ASC`,
+        [ids]
+    );
+    const byTicket = {};
+    for (const m of msgsRes.rows) {
+        if (!byTicket[m.ticket_id]) byTicket[m.ticket_id] = [];
+        byTicket[m.ticket_id].push({
+            id: m.id,
+            ticketId: m.ticket_id,
+            senderRole: m.sender_role,
+            senderName: m.sender_name || (m.sender_role === 'admin' ? 'Hiring Team' : 'Candidate'),
+            message: m.message,
+            createdAt: m.created_at ? new Date(m.created_at).toISOString() : null
+        });
+    }
+    return ticketRows.map((t) => mapTicketRow(t, byTicket[t.id] || []));
+}
+
+app.get('/api/interview/:cid', async (req, res) => {
+    try {
+        const { cid } = req.params;
+        const result = await pool.query(`SELECT * FROM interviews WHERE cid = $1 LIMIT 1`, [cid]);
+        res.json({ interview: result.rows[0] ? mapInterviewRow(result.rows[0]) : null });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/interview/request', async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const cid = String(req.body.cid || '').trim();
+        const scheduledDate = String(req.body.scheduledDate || '').trim();
+        const scheduledTime = String(req.body.scheduledTime || '').trim();
+        if (!cid || !scheduledDate || !scheduledTime) {
+            return res.status(400).json({ error: 'Candidate ID, date, and time are required.' });
+        }
+        await client.query('BEGIN');
+        const cand = await client.query('SELECT cid FROM candidates WHERE cid = $1', [cid]);
+        if (cand.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({ error: 'Candidate not found' });
+        }
+        const result = await client.query(
+            `INSERT INTO interviews (cid, scheduled_date, scheduled_time, status, requested_by, updated_at)
+             VALUES ($1, $2, $3, 'under_review', 'candidate', NOW())
+             ON CONFLICT (cid) DO UPDATE SET
+                scheduled_date = EXCLUDED.scheduled_date,
+                scheduled_time = EXCLUDED.scheduled_time,
+                status = 'under_review',
+                requested_by = 'candidate',
+                updated_at = NOW()
+             RETURNING *`,
+            [cid, scheduledDate, scheduledTime]
+        );
+        await client.query(`UPDATE candidates SET round2_status = 'Under Review', last_updated = NOW() WHERE cid = $1`, [cid]);
+        await client.query('COMMIT');
+        res.json({ interview: mapInterviewRow(result.rows[0]), round2Status: 'Under Review' });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
+});
+
+app.post('/api/interview/cancel', async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const cid = String(req.body.cid || '').trim();
+        if (!cid) return res.status(400).json({ error: 'cid is required' });
+        await client.query('BEGIN');
+        await client.query(`DELETE FROM interviews WHERE cid = $1`, [cid]);
+        await client.query(`UPDATE candidates SET round2_status = 'Yet to Schedule', last_updated = NOW() WHERE cid = $1`, [cid]);
+        await client.query('COMMIT');
+        res.json({ interview: null, round2Status: 'Yet to Schedule' });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
+});
+
 app.get('/api/tickets', async (req, res) => {
     try {
         const cid = String(req.query.cid || '').trim();
@@ -553,7 +684,36 @@ app.get('/api/tickets', async (req, res) => {
             `SELECT * FROM tickets WHERE cid = $1 ORDER BY created_at DESC`,
             [cid]
         );
-        res.json({ tickets: result.rows.map(mapTicketRow) });
+        const tickets = await attachTicketMessages(result.rows);
+        res.json({ tickets });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/tickets/:id/reply', async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const cid = String(req.body.cid || '').trim();
+        const message = String(req.body.message || '').trim();
+        if (!cid || !message) {
+            return res.status(400).json({ error: 'Candidate ID and reply message are required.' });
+        }
+        const tRes = await pool.query(
+            `SELECT t.*, c.full_name AS candidate_name FROM tickets t JOIN candidates c ON t.cid = c.cid WHERE t.id = $1 AND t.cid = $2`,
+            [id, cid]
+        );
+        if (tRes.rows.length === 0) return res.status(404).json({ error: 'Ticket not found' });
+        if (tRes.rows[0].status === 'resolved') {
+            return res.status(400).json({ error: 'Ticket is resolved. Open a new ticket for further help.' });
+        }
+        await pool.query(
+            `INSERT INTO ticket_messages (ticket_id, sender_role, sender_name, message) VALUES ($1, 'candidate', $2, $3)`,
+            [id, tRes.rows[0].candidate_name || cid, message]
+        );
+        await pool.query(`UPDATE tickets SET updated_at = NOW() WHERE id = $1`, [id]);
+        const [ticket] = await attachTicketMessages(tRes.rows);
+        res.status(201).json({ ticket });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -633,10 +793,18 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
             responses: respByAlert[a.id] || []
         }));
 
+        const interviewsRes = await pool.query(`
+            SELECT i.*, c.full_name AS candidate_name
+            FROM interviews i
+            JOIN candidates c ON i.cid = c.cid
+            ORDER BY i.scheduled_date ASC, i.updated_at DESC
+        `);
+
         res.json({
             candidates: candsRes.rows.map((r) => mapCandidateRow(r, true)),
             slots: slotsRes.rows.map(mapSlotRow),
-            tickets: ticketsRes.rows.map(mapTicketRow),
+            interviews: interviewsRes.rows.map(mapInterviewRow),
+            tickets: await attachTicketMessages(ticketsRes.rows),
             portalSettings,
             pmAlerts
         });
@@ -911,22 +1079,103 @@ app.delete('/api/admin/slots/:id', requireAdmin, async (req, res) => {
     }
 });
 
+app.post('/api/admin/interview', requireAdmin, async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const b = req.body || {};
+        const cid = String(b.cid || '').trim();
+        const scheduledDate = String(b.scheduledDate || '').trim();
+        const scheduledTime = String(b.scheduledTime || '').trim();
+        const interviewer = String(b.interviewer || 'Vforever Tech Panel').trim();
+        const meetingLink = String(b.meetingLink || '').trim();
+        const status = ['under_review', 'confirmed', 'rescheduled', 'cancelled'].includes(b.status) ? b.status : 'confirmed';
+        const adminNote = String(b.adminNote || '').trim();
+
+        if (!cid || !scheduledDate || !scheduledTime) {
+            return res.status(400).json({ error: 'Candidate ID, date, and time are required.' });
+        }
+
+        await client.query('BEGIN');
+        const cand = await client.query('SELECT cid FROM candidates WHERE cid = $1', [cid]);
+        if (cand.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({ error: 'Candidate not found' });
+        }
+
+        const result = await client.query(
+            `INSERT INTO interviews (cid, scheduled_date, scheduled_time, interviewer, meeting_link, status, requested_by, admin_note, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, 'admin', $7, NOW())
+             ON CONFLICT (cid) DO UPDATE SET
+                scheduled_date = EXCLUDED.scheduled_date,
+                scheduled_time = EXCLUDED.scheduled_time,
+                interviewer = EXCLUDED.interviewer,
+                meeting_link = EXCLUDED.meeting_link,
+                status = EXCLUDED.status,
+                admin_note = EXCLUDED.admin_note,
+                updated_at = NOW()
+             RETURNING *`,
+            [cid, scheduledDate, scheduledTime, interviewer, meetingLink, status, adminNote]
+        );
+
+        const nextRound2Status = status === 'confirmed' || status === 'rescheduled'
+            ? 'Scheduled'
+            : (status === 'under_review' ? 'Under Review' : 'Yet to Schedule');
+
+        await client.query(
+            `UPDATE candidates SET round2_status = $2, last_updated = NOW() WHERE cid = $1`,
+            [cid, nextRound2Status]
+        );
+        await client.query('COMMIT');
+        res.json({ interview: mapInterviewRow(result.rows[0]), round2Status: nextRound2Status });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
+});
+
+app.delete('/api/admin/interview/:cid', requireAdmin, async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const { cid } = req.params;
+        await client.query('BEGIN');
+        await client.query('DELETE FROM interviews WHERE cid = $1', [cid]);
+        await client.query(`UPDATE candidates SET round2_status = 'Yet to Schedule', last_updated = NOW() WHERE cid = $1`, [cid]);
+        await client.query('COMMIT');
+        res.json({ deleted: true });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
+});
+
 app.put('/api/admin/tickets/:id', requireAdmin, async (req, res) => {
     try {
         const id = Number(req.params.id);
         const { status, adminReply } = req.body || {};
+        const replyText = adminReply !== undefined ? String(adminReply).trim() : '';
         const result = await pool.query(
             `UPDATE tickets SET
                 status = COALESCE($2, status),
-                admin_reply = COALESCE($3, admin_reply),
-                replied_at = CASE WHEN $3 IS NOT NULL AND $3 <> '' THEN NOW() ELSE replied_at END,
+                admin_reply = CASE WHEN $3 <> '' THEN $3 ELSE admin_reply END,
+                replied_at = CASE WHEN $3 <> '' THEN NOW() ELSE replied_at END,
                 updated_at = NOW()
             WHERE id = $1
             RETURNING *`,
-            [id, status, adminReply]
+            [id, status || null, replyText]
         );
         if (result.rows.length === 0) return res.status(404).json({ error: 'Ticket not found' });
-        res.json({ ticket: mapTicketRow(result.rows[0]) });
+        if (replyText) {
+            await pool.query(
+                `INSERT INTO ticket_messages (ticket_id, sender_role, sender_name, message) VALUES ($1, 'admin', 'Hiring Team', $2)`,
+                [id, replyText]
+            );
+        }
+        const [ticket] = await attachTicketMessages(result.rows);
+        res.json({ ticket });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
