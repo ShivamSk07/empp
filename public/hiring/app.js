@@ -705,14 +705,14 @@
                 '<!-- Executive Hero Card -->' +
                 '<div class="e-card hero-mesh p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">' +
                     '<div class="flex items-start sm:items-center gap-4">' +
-                        '<div class="w-14 h-14 rounded-2xl brand-grad text-white flex items-center justify-center text-lg font-bold shadow-md shrink-0">' + escapeHtml(getInitials(c.fullName)) + '</div>' +
+                        '<div class="w-14 h-14 rounded-xl bg-[#0B1F3A] text-white flex items-center justify-center text-lg font-bold shadow-sm shrink-0">' + escapeHtml(getInitials(c.fullName)) + '</div>' +
                         '<div class="space-y-1.5 min-w-0">' +
                             '<div class="flex flex-wrap items-center gap-2">' +
-                                '<span class="px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[10px] font-semibold">CID ' + escapeHtml(c.cid) + '</span>' +
-                                '<span class="px-2.5 py-0.5 rounded-full bg-canvas border border-line text-[10px] font-medium text-muted">' + escapeHtml(c.role) + '</span>' +
+                                '<span class="px-2.5 py-0.5 rounded bg-blue-500/10 text-brand border border-blue-500/20 text-[10px] font-semibold tracking-wide">CID ' + escapeHtml(c.cid) + '</span>' +
+                                '<span class="px-2.5 py-0.5 rounded bg-canvas border border-line text-[10px] font-medium text-muted">' + escapeHtml(c.role) + '</span>' +
                             '</div>' +
-                            '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-ink truncate">Welcome back, ' + escapeHtml(c.fullName) + '</h1>' +
-                            '<div class="text-xs text-muted">Product Manager: <strong class="text-ink font-medium">' + escapeHtml(c.productManager || 'Pending Assignment') + '</strong></div>' +
+                            '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-ink truncate">Welcome, ' + escapeHtml(c.fullName) + '</h1>' +
+                            '<div class="text-xs text-muted">Reporting Product Manager: <strong class="text-ink font-semibold">' + escapeHtml(c.productManager || 'Pending Assignment') + '</strong></div>' +
                         '</div>' +
                     '</div>' +
 
@@ -1563,10 +1563,10 @@
 
         var statsHtml =
             '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
-                '<div class="e-card p-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-indigo-500"></span><span class="text-[11px] font-medium text-muted">Candidates</span></div><div class="text-2xl font-bold tabular-nums mt-1.5 text-ink">' + cands.length + '</div></div>' +
-                '<div class="e-card p-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-[11px] font-medium text-muted">Schedule (Rev / Conf)</span></div><div class="text-2xl font-bold tabular-nums mt-1.5 text-ink">' + reviewCount + ' / ' + confirmedCount + '</div></div>' +
-                '<div class="e-card p-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-500"></span><span class="text-[11px] font-medium text-muted">Open Queries</span></div><div class="text-2xl font-bold tabular-nums mt-1.5 text-ink">' + tickets.filter(function (t) { return t.type === 'query' && t.status !== 'resolved'; }).length + '</div></div>' +
-                '<div class="e-card p-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-500"></span><span class="text-[11px] font-medium text-muted">Open Complaints</span></div><div class="text-2xl font-bold tabular-nums mt-1.5 text-ink">' + tickets.filter(function (t) { return t.type === 'complaint' && t.status !== 'resolved'; }).length + '</div></div>' +
+                '<div class="e-card p-4 border-l-[3px] border-l-[var(--brand)]"><div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Total Candidates</div><div class="text-2xl font-bold tabular-nums mt-1 text-ink">' + cands.length + '</div></div>' +
+                '<div class="e-card p-4 border-l-[3px] border-l-emerald-500"><div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Schedule (Rev / Conf)</div><div class="text-2xl font-bold tabular-nums mt-1 text-ink">' + reviewCount + ' / ' + confirmedCount + '</div></div>' +
+                '<div class="e-card p-4 border-l-[3px] border-l-amber-500"><div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Open Queries</div><div class="text-2xl font-bold tabular-nums mt-1 text-ink">' + tickets.filter(function (t) { return t.type === 'query' && t.status !== 'resolved'; }).length + '</div></div>' +
+                '<div class="e-card p-4 border-l-[3px] border-l-rose-500"><div class="text-[11px] font-semibold uppercase tracking-wider text-muted">Open Complaints</div><div class="text-2xl font-bold tabular-nums mt-1 text-ink">' + tickets.filter(function (t) { return t.type === 'complaint' && t.status !== 'resolved'; }).length + '</div></div>' +
             '</div>';
 
         var bodyHtml = '';
