@@ -322,23 +322,43 @@
             s9_tasks: 'tasks', s10_orientation: 'orientation', s11_clearance: 'overview', s12_offer: 'offer'
         };
 
+        var initials = String(e.fullName || 'EM').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || 'EM';
+        var kycObj = e.kycData || {};
+        var extKycSt = kycObj.externalKycStatus || (e.kycSubmitted ? 'submitted' : 'pending');
+        var manKycSt = kycObj.manualKycStatus || 'pending';
+        var examCount = Array.isArray((e.bgvData || {}).examDates) ? e.bgvData.examDates.length : 0;
+
         var nextBanner = stats.firstPending
-            ? '<div class="e-card p-4 border-l-[3px] border-l-[var(--brand)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
-                  '<div><div class="text-[10px] font-semibold uppercase tracking-wider text-muted">Next Required Action</div><div class="text-sm font-semibold text-ink mt-0.5">Stage ' + stats.firstPending.num + ': ' + escapeHtml(stats.firstPending.title) + '</div></div>' +
-                  '<button type="button" data-jump-tab="' + (stageTabMap[stats.firstPending.key] || 'overview') + '" class="emp-jump-btn px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">Proceed &rarr;</button>' +
+            ? '<div class="lg:col-span-7 e-card e-card-interactive p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="background: linear-gradient(135deg, var(--brand-soft) 0%, var(--bg-surface) 70%);">' +
+                  '<div class="space-y-1">' +
+                      '<span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--brand)]">Up Next &middot; Stage ' + stats.firstPending.num + '</span>' +
+                      '<div class="text-base font-bold text-ink tracking-[-0.01em]">' + escapeHtml(stats.firstPending.title) + '</div>' +
+                      '<p class="text-xs text-muted">Complete this milestone to keep your Day-1 readiness on track.</p>' +
+                  '</div>' +
+                  '<button type="button" data-jump-tab="' + (stageTabMap[stats.firstPending.key] || 'overview') + '" class="emp-jump-btn px-5 py-2.5 rounded-full brand-grad text-xs font-semibold cursor-pointer shrink-0">Proceed &rarr;</button>' +
               '</div>'
-            : '';
+            : '<div class="lg:col-span-7 e-card p-5 flex items-center justify-between gap-4">' +
+                  '<div><div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">All Milestones Complete</div><div class="text-base font-bold text-ink mt-0.5">You are ready for Day 1</div></div>' +
+                  '<button type="button" data-jump-tab="offer" class="emp-jump-btn px-5 py-2.5 rounded-full brand-grad text-xs font-semibold cursor-pointer shrink-0">View Offer &rarr;</button>' +
+              '</div>';
 
         var pipelineHtml = stageDefs.map(function (sd) {
             var sObj = stMap[sd.key] || { status: 'pending' };
             var st = sObj.status || 'pending';
-            return '<button type="button" data-jump-tab="' + (stageTabMap[sd.key] || 'overview') + '" class="emp-jump-btn text-left p-3.5 rounded-xl border border-line bg-surface hover:border-ink/40 transition-all cursor-pointer">' +
-                '<div class="flex items-center justify-between gap-2">' +
-                    '<span class="text-[10px] font-bold text-muted tabular-nums">STAGE ' + sd.num + '</span>' +
-                    '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(st) + '">' + escapeHtml(st) + '</span>' +
+            var isDone = st === 'verified' || st === 'completed' || st === 'approved';
+            var isSub = st === 'submitted' || st === 'in_review';
+            var numCls = isDone
+                ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30'
+                : (isSub ? 'bg-amber-500/15 text-amber-600 border-amber-500/30' : 'bg-canvas text-muted border-line');
+            return '<button type="button" data-jump-tab="' + (stageTabMap[sd.key] || 'overview') + '" class="emp-jump-btn group text-left p-3.5 rounded-2xl border border-line bg-canvas/55 hover:bg-surface hover:border-[var(--brand)]/40 hover:shadow-sm transition-all cursor-pointer flex items-center gap-3">' +
+                '<span class="w-8 h-8 rounded-full border flex items-center justify-center text-[11px] font-bold tabular-nums shrink-0 ' + numCls + '">' + (isDone ? '✓' : sd.num) + '</span>' +
+                '<div class="min-w-0 flex-1">' +
+                    '<div class="text-xs font-semibold text-ink truncate group-hover:text-[var(--brand)] transition-colors">' + escapeHtml(sd.title) + '</div>' +
+                    '<div class="flex items-center gap-1.5 mt-1">' +
+                        '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(st) + '">' + escapeHtml(st) + '</span>' +
+                        (sObj.adminNote ? '<span class="text-[10px] text-amber-600 truncate">' + escapeHtml(sObj.adminNote) + '</span>' : '') +
+                    '</div>' +
                 '</div>' +
-                '<div class="text-xs font-semibold text-ink mt-1.5 truncate">' + escapeHtml(sd.title) + '</div>' +
-                (sObj.adminNote ? '<div class="text-[10px] text-amber-600 mt-1 truncate">' + escapeHtml(sObj.adminNote) + '</div>' : '') +
             '</button>';
         }).join('');
 
@@ -350,92 +370,111 @@
             { k: 'erpTool', label: 'ERP / Task Tool' },
             { k: 'digitalId', label: 'Digital Employee ID' }
         ];
-
         var def = e.deferralRequest || {};
-        var kycObj = e.kycData || {};
-        var extKycSt = kycObj.externalKycStatus || (e.kycSubmitted ? 'submitted' : 'pending');
-        var manKycSt = kycObj.manualKycStatus || 'pending';
-        var examCount = Array.isArray((e.bgvData || {}).examDates) ? e.bgvData.examDates.length : 0;
 
         el.innerHTML =
             '<div class="space-y-5 anim-enter">' +
-                '<div class="e-card p-5 sm:p-6 border-t-[3px] border-t-[var(--brand)] flex flex-col lg:flex-row lg:items-center justify-between gap-5">' +
-                    '<div class="space-y-1.5 min-w-0">' +
-                        '<div class="flex flex-wrap items-center gap-2">' +
-                            '<span class="px-2.5 py-0.5 rounded bg-canvas border border-line text-[10px] font-semibold text-ink">' + escapeHtml(e.empId) + '</span>' +
-                            '<span class="px-2.5 py-0.5 rounded bg-canvas border border-line text-[10px] font-medium text-muted">' + escapeHtml(e.role) + '</span>' +
-                            '<span class="px-2.5 py-0.5 rounded border text-[10px] font-semibold ' + (stats.day1Cleared ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30' : 'bg-amber-500/10 text-amber-600 border-amber-500/30') + '">' + (stats.day1Cleared ? 'Day-1 Cleared to Join' : 'Day-1 Blocked — ' + stats.pendingCount + ' Pending') + '</span>' +
-                            '<span class="px-2.5 py-0.5 rounded border text-[10px] font-semibold ' + getStageBadgeClass(extKycSt) + '">Ext. KYC: ' + escapeHtml(extKycSt) + '</span>' +
-                            '<span class="px-2.5 py-0.5 rounded border text-[10px] font-semibold ' + getStageBadgeClass(manKycSt) + '">Manual KYC: ' + escapeHtml(manKycSt) + '</span>' +
+                '<!-- Modern Executive Hero Banner -->' +
+                '<div class="rounded-[24px] p-6 sm:p-7 text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6" style="background: linear-gradient(135deg, #111629 0%, #1E2542 55%, #2B335A 100%);">' +
+                    '<div class="flex items-start sm:items-center gap-4 min-w-0">' +
+                        '<div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/12 border border-white/20 flex items-center justify-center text-base sm:text-lg font-bold tracking-tight shrink-0">' + escapeHtml(initials) + '</div>' +
+                        '<div class="space-y-1.5 min-w-0">' +
+                            '<div class="flex flex-wrap items-center gap-2">' +
+                                '<span class="px-2.5 py-0.5 rounded-full bg-white/12 border border-white/15 text-[10px] font-semibold tracking-wide tabular-nums">' + escapeHtml(e.empId) + '</span>' +
+                                '<span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-medium text-white/85">' + escapeHtml(e.role) + '</span>' +
+                                '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ' + (stats.day1Cleared ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/30' : 'bg-amber-400/20 text-amber-200 border border-amber-400/30') + '">' + (stats.day1Cleared ? 'Day-1 Cleared' : stats.pendingCount + ' Pending for Day 1') + '</span>' +
+                            '</div>' +
+                            '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.02em] truncate">' + escapeHtml(e.fullName) + '</h1>' +
+                            '<div class="text-xs text-white/75">Joining <strong class="text-white">' + escapeHtml(e.joiningDate) + '</strong> &middot; Manager: <strong class="text-white">' + escapeHtml(e.reportingManager || 'Assigned') + '</strong></div>' +
                         '</div>' +
-                        '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-ink truncate">' + escapeHtml(e.fullName) + '</h1>' +
-                        '<div class="text-xs text-muted">Reporting Manager: <strong class="text-ink">' + escapeHtml(e.reportingManager || 'Assigned') + '</strong> &middot; Joining Date: <strong class="text-ink">' + escapeHtml(e.joiningDate) + '</strong></div>' +
                     '</div>' +
-                    '<div class="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-canvas border border-line shrink-0">' +
+                    '<div class="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md shrink-0 self-start lg:self-auto">' +
                         '<svg class="w-14 h-14 shrink-0" viewBox="0 0 72 72">' +
-                            '<circle cx="36" cy="36" r="' + r + '" fill="none" stroke="var(--border-line)" stroke-width="6"></circle>' +
-                            '<circle cx="36" cy="36" r="' + r + '" fill="none" stroke="var(--brand)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '" class="gpa-ring-circle"></circle>' +
-                            '<text x="36" y="40" text-anchor="middle" fill="var(--text-ink)" font-size="13" font-weight="700">' + stats.pct + '%</text>' +
+                            '<circle cx="36" cy="36" r="' + r + '" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="6"></circle>' +
+                            '<circle cx="36" cy="36" r="' + r + '" fill="none" stroke="#818CF8" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '" class="gpa-ring-circle"></circle>' +
+                            '<text x="36" y="40" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">' + stats.pct + '%</text>' +
                         '</svg>' +
                         '<div>' +
-                            '<div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Pre-Joining</div>' +
-                            '<div class="text-sm font-bold text-ink tabular-nums">' + stats.done + ' / ' + stats.total + ' Stages</div>' +
+                            '<div class="text-[10px] uppercase tracking-wider text-white/70 font-semibold">Journey Progress</div>' +
+                            '<div class="text-sm font-bold text-white tabular-nums">' + stats.done + ' of ' + stats.total + ' Done</div>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +
 
-                (e.adminRemarks ? '<div class="e-card p-4 border-l-[3px] border-l-amber-500 text-xs text-ink"><strong class="font-semibold">HR / Manager Note:</strong> ' + escapeHtml(e.adminRemarks) + '</div>' : '') +
-                nextBanner +
+                (e.adminRemarks ? '<div class="e-card p-4 flex items-start gap-3 text-xs text-ink" style="background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.25);"><span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 font-bold text-[10px] shrink-0">Note</span><div>' + escapeHtml(e.adminRemarks) + '</div></div>' : '') +
 
-                '<div class="space-y-2.5">' +
-                    '<div class="text-xs font-semibold uppercase tracking-wider text-muted px-1">12-Stage Pre-Joining Pipeline</div>' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' + pipelineHtml + '</div>' +
-                '</div>' +
-
-                '<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">' +
-                    '<div class="e-card p-5 space-y-3">' +
-                        '<h2 class="text-xs font-semibold uppercase tracking-wider text-muted">IT Access &amp; Provisioning</h2>' +
-                        '<div class="space-y-2">' +
-                            provItems.map(function (it) {
-                                var val = prov[it.k] || 'pending';
-                                return '<div class="flex items-center justify-between text-xs py-1 border-b border-line last:border-b-0"><span class="text-ink font-medium">' + it.label + '</span><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(val) + '">' + escapeHtml(val) + '</span></div>';
-                            }).join('') +
-                        '</div>' +
-                    '</div>' +
-
-                    '<div class="e-card p-5 space-y-3">' +
-                        '<h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Escalation Directory</h2>' +
-                        '<div class="space-y-2.5 text-xs">' +
-                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Reporting Manager</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.reportingManager || 'Engineering Lead') + '</div></div>' +
-                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">HR Coordinator</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.hrCoordinator || 'Vforever People Desk') + '</div></div>' +
-                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">IT Operations</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.itLead || 'Vforever IT Operations') + '</div></div>' +
-                        '</div>' +
-                    '</div>' +
-
-                    '<div class="e-card p-5 space-y-3">' +
-                        '<div class="flex items-center justify-between"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Joining Date Extension</h2>' +
-                        (def.status && def.status !== 'none' ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(def.status === 'approved' ? 'verified' : (def.status === 'rejected' ? 'rejected' : 'submitted')) + '">' + escapeHtml(def.status) + '</span>' : '') +
-                        '</div>' +
-                        '<input id="defDateInp" type="date" value="' + escapeHtml(def.requestedDate || e.joiningDate) + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-1.5 text-xs outline-none" />' +
-                        '<textarea id="defReasonInp" rows="2" placeholder="Reason for joining date change (e.g. university exam)..." class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(def.reason || '') + '</textarea>' +
-                        (def.adminNote ? '<div class="text-[11px] text-muted">Admin Note: <strong class="text-ink">' + escapeHtml(def.adminNote) + '</strong></div>' : '') +
-                        '<button type="button" id="submitDefBtn" class="w-full py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Request Date Change</button>' +
-                    '</div>' +
-                '</div>' +
-
+                '<!-- Spotlight + Dual KYC Bento Row -->' +
                 '<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
-                    '<div class="lg:col-span-8 e-card p-5 space-y-3">' +
-                        '<div class="flex items-center justify-between"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Recent Activity Timeline</h2><span class="text-[10px] text-muted">Live Synced</span></div>' +
-                        (empLogs.length
-                            ? '<div class="divide-y divide-line">' + empLogs.slice(0, 6).map(function (lg) {
-                                var dt = lg.createdAt ? new Date(lg.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-                                return '<div class="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs"><div class="min-w-0"><span class="font-semibold text-ink">' + escapeHtml(lg.action) + '</span>' + (lg.detail ? ' <span class="text-muted">— ' + escapeHtml(lg.detail) + '</span>' : '') + '</div><span class="text-[10px] text-muted shrink-0 tabular-nums">' + escapeHtml(dt) + '</span></div>';
-                              }).join('') + '</div>'
-                            : '<div class="text-xs text-muted">No recent activity yet.</div>') +
+                    nextBanner +
+                    '<div class="lg:col-span-5 e-card p-5 flex flex-col justify-between gap-3">' +
+                        '<div class="flex items-center justify-between">' +
+                            '<span class="text-xs font-bold text-ink">Stage 01 &middot; Dual KYC</span>' +
+                            '<button type="button" data-jump-tab="kyc" class="emp-jump-btn text-xs font-semibold text-[var(--brand)] hover:underline cursor-pointer">Open KYC &rarr;</button>' +
+                        '</div>' +
+                        '<div class="grid grid-cols-2 gap-2.5">' +
+                            '<div class="p-3 rounded-2xl bg-canvas border border-line"><div class="text-[10px] text-muted font-medium">Step 1 &middot; External</div><div class="mt-1"><span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(extKycSt) + '">' + escapeHtml(extKycSt) + '</span></div></div>' +
+                            '<div class="p-3 rounded-2xl bg-canvas border border-line"><div class="text-[10px] text-muted font-medium">Step 2 &middot; Manual</div><div class="mt-1"><span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(manKycSt) + '">' + escapeHtml(manKycSt) + '</span></div></div>' +
+                        '</div>' +
                     '</div>' +
-                    '<div class="lg:col-span-4 e-card p-5 flex flex-col justify-between space-y-3">' +
-                        '<div><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Pre-Sem Exam Schedule</h2><div class="text-2xl font-bold tabular-nums text-ink mt-1.5">' + examCount + ' Declared</div><p class="text-xs text-muted mt-0.5">Declare upcoming university exam dates in BGV.</p></div>' +
-                        '<button type="button" data-jump-tab="bgv" class="emp-jump-btn w-full py-2 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer">Manage Exam Dates &rarr;</button>' +
+                '</div>' +
+
+                '<!-- Unified 12-Stage Milestone Bento -->' +
+                '<div class="e-card p-5 sm:p-6 space-y-4">' +
+                    '<div class="flex items-center justify-between gap-2">' +
+                        '<div><h2 class="text-sm font-bold text-ink">Pre-Joining Milestones</h2><p class="text-xs text-muted">Click any stage to review or submit details.</p></div>' +
+                        '<span class="text-xs font-semibold text-muted tabular-nums">' + stats.done + '/' + stats.total + ' Completed</span>' +
+                    '</div>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">' + pipelineHtml + '</div>' +
+                '</div>' +
+
+                '<!-- Asymmetric Bento Workspace Grid -->' +
+                '<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
+                    '<div class="lg:col-span-7 space-y-4">' +
+                        '<div class="e-card p-5 space-y-3.5">' +
+                            '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">IT Access &amp; Provisioning</h2><span class="text-[11px] text-muted">Live Status</span></div>' +
+                            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+                                provItems.map(function (it) {
+                                    var val = prov[it.k] || 'pending';
+                                    return '<div class="flex items-center justify-between text-xs p-3 rounded-2xl bg-canvas border border-line"><span class="text-ink font-medium">' + it.label + '</span><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(val) + '">' + escapeHtml(val) + '</span></div>';
+                                }).join('') +
+                            '</div>' +
+                        '</div>' +
+
+                        '<div class="e-card p-5 space-y-3">' +
+                            '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Recent Activity</h2><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-canvas border border-line text-muted">Live</span></div>' +
+                            (empLogs.length
+                                ? '<div class="divide-y divide-line">' + empLogs.slice(0, 5).map(function (lg) {
+                                    var dt = lg.createdAt ? new Date(lg.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+                                    return '<div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs"><div class="flex items-center gap-2.5 min-w-0"><span class="w-2 h-2 rounded-full bg-[var(--brand)] shrink-0"></span><div class="min-w-0 truncate"><span class="font-semibold text-ink">' + escapeHtml(lg.action) + '</span>' + (lg.detail ? ' <span class="text-muted">— ' + escapeHtml(lg.detail) + '</span>' : '') + '</div></div><span class="text-[10px] text-muted shrink-0 tabular-nums">' + escapeHtml(dt) + '</span></div>';
+                                  }).join('') + '</div>'
+                                : '<div class="text-xs text-muted py-2">No recent activity yet.</div>') +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="lg:col-span-5 space-y-4">' +
+                        '<div class="e-card p-5 space-y-3">' +
+                            '<h2 class="text-sm font-bold text-ink">Support &amp; Contacts</h2>' +
+                            '<div class="space-y-2 text-xs">' +
+                                '<div class="flex items-center justify-between p-3 rounded-2xl bg-canvas border border-line"><span class="text-muted">Reporting Manager</span><strong class="text-ink">' + escapeHtml(e.reportingManager || 'Engineering Lead') + '</strong></div>' +
+                                '<div class="flex items-center justify-between p-3 rounded-2xl bg-canvas border border-line"><span class="text-muted">HR Coordinator</span><strong class="text-ink">' + escapeHtml(e.hrCoordinator || 'Vforever People Desk') + '</strong></div>' +
+                                '<div class="flex items-center justify-between p-3 rounded-2xl bg-canvas border border-line"><span class="text-muted">IT Operations</span><strong class="text-ink">' + escapeHtml(e.itLead || 'Vforever IT Operations') + '</strong></div>' +
+                            '</div>' +
+                        '</div>' +
+
+                        '<div class="e-card p-5 flex items-center justify-between gap-4">' +
+                            '<div><div class="text-xs font-semibold text-muted">Pre-Sem Exam Schedule</div><div class="text-xl font-bold tabular-nums text-ink mt-0.5">' + examCount + ' Declared</div></div>' +
+                            '<button type="button" data-jump-tab="bgv" class="emp-jump-btn px-4 py-2 rounded-full bg-canvas hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer shrink-0">Manage &rarr;</button>' +
+                        '</div>' +
+
+                        '<div class="e-card p-5 space-y-3">' +
+                            '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Joining Date Extension</h2>' +
+                            (def.status && def.status !== 'none' ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(def.status === 'approved' ? 'verified' : (def.status === 'rejected' ? 'rejected' : 'submitted')) + '">' + escapeHtml(def.status) + '</span>' : '') +
+                            '</div>' +
+                            '<input id="defDateInp" type="date" value="' + escapeHtml(def.requestedDate || e.joiningDate) + '" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs outline-none" />' +
+                            '<textarea id="defReasonInp" rows="2" placeholder="Reason for joining date change (e.g. university exam)..." class="w-full bg-canvas border border-line rounded-xl p-2.5 text-xs outline-none">' + escapeHtml(def.reason || '') + '</textarea>' +
+                            (def.adminNote ? '<div class="text-[11px] text-muted">Admin Note: <strong class="text-ink">' + escapeHtml(def.adminNote) + '</strong></div>' : '') +
+                            '<button type="button" id="submitDefBtn" class="w-full py-2.5 rounded-full brand-grad text-xs font-semibold cursor-pointer">Request Date Change</button>' +
+                        '</div>' +
                     '</div>' +
                 '</div>' +
             '</div>';
