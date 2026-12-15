@@ -87,7 +87,7 @@
         .e-card {
             background-color: var(--bg-surface);
             border: 1px solid var(--border-line);
-            border-radius: 12px;
+            border-radius: 16px;
             box-shadow: var(--shadow-card);
             transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
         }
@@ -145,10 +145,11 @@
             font-weight: 600;
         }
         .mobile-pill-tab.active {
-            background-color: var(--brand);
-            color: var(--brand-fg);
-            border-color: var(--brand);
+            color: var(--text-ink);
             font-weight: 600;
+        }
+        .mobile-pill-tab.active .m-dock-pill {
+            background-color: var(--bg-elevated);
         }
 
         .gpa-ring-circle {
@@ -228,8 +229,8 @@
      VIEW 2: FIXED TOP NAVBAR WORKSPACE (#empAppShell)
      ========================================================= -->
 <div id="empAppShell" class="min-h-[100dvh] flex-col bg-canvas">
-    <header class="fixed top-0 inset-x-0 z-40 h-16 bg-white/95 backdrop-blur-md border-b border-line">
-        <div class="max-w-[1360px] mx-auto px-3 sm:px-6 h-full flex items-center justify-between gap-3">
+    <header class="fixed top-0 inset-x-0 z-40 h-14 lg:h-16 bg-white/95 backdrop-blur-md border-b border-line">
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5 shrink-0">
                 <span id="empAppBrand" class="text-sm sm:text-base font-bold tracking-[-0.02em] text-ink">Vforever</span>
                 <span class="hidden xl:inline-block h-4 w-px bg-line"></span>
@@ -270,23 +271,53 @@
         </div>
     </header>
 
-    <!-- Mobile Horizontal Scrollable Sub-Navbar (< 1024px) -->
-    <div class="lg:hidden fixed top-16 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-b border-line px-3 py-2 flex gap-1.5 overflow-x-auto no-scrollbar">
-        <button type="button" data-etab="overview" class="emp-nav-btn mobile-pill-tab active px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">Overview</button>
-        <button type="button" data-etab="kyc" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">KYC</button>
-        <button type="button" data-etab="bgv" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">BGV</button>
-        <button type="button" data-etab="payroll" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">Payroll</button>
-        <button type="button" data-etab="compliance" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">Compliance</button>
-        <button type="button" data-etab="it" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">IT Audit</button>
-        <button type="button" data-etab="tasks" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">Tasks</button>
-        <button type="button" data-etab="orientation" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">Orientation</button>
-        <button type="button" data-etab="offer" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">Offer</button>
-        <button type="button" data-etab="support" class="emp-nav-btn mobile-pill-tab px-3 py-1 rounded-full border border-line text-[11px] font-medium text-muted shrink-0 cursor-pointer">Help</button>
+    <div class="pt-14 lg:pt-16 flex-1 flex flex-col">
+        <div id="empAnnouncementBar" class="hidden bg-ink text-white text-xs px-4 py-2 text-center font-medium"></div>
+        <main id="empMainContent" class="flex-1 w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-14"></main>
     </div>
 
-    <div class="pt-28 lg:pt-16 flex-1 flex flex-col">
-        <div id="empAnnouncementBar" class="hidden bg-ink text-white text-xs px-4 py-2 text-center font-medium"></div>
-        <main id="empMainContent" class="flex-1 w-full max-w-[1360px] mx-auto px-3 sm:px-6 py-5 pb-14"></main>
+    <!-- Clean Mobile Bottom Dock (< 1024px) -->
+    <nav id="empMobileDock" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-line px-2 py-1.5 pb-[calc(6px+env(safe-area-inset-bottom,0px))]" aria-label="Mobile navigation">
+        <div class="grid grid-cols-4 gap-1">
+            <button type="button" data-etab="overview" class="emp-nav-btn mobile-pill-tab active flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                <span class="m-dock-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg></span>
+                <span>Overview</span>
+            </button>
+            <button type="button" data-etab="kyc" class="emp-nav-btn mobile-pill-tab flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                <span class="m-dock-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg></span>
+                <span>KYC</span>
+            </button>
+            <button type="button" data-etab="tasks" class="emp-nav-btn mobile-pill-tab flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                <span class="m-dock-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg></span>
+                <span>Tasks</span>
+            </button>
+            <button type="button" id="empMobileMenuBtn" class="mobile-pill-tab flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium text-muted cursor-pointer">
+                <span class="m-dock-pill px-3 py-1 rounded-full mb-0.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg></span>
+                <span>Sections</span>
+            </button>
+        </div>
+    </nav>
+</div>
+
+<!-- Mobile All-Sections Bottom Sheet -->
+<div id="empMobileSheet" style="display: none;" class="lg:hidden fixed inset-0 z-[150] bg-black/50 backdrop-blur-[2px] flex items-end">
+    <div class="w-full bg-surface border-t border-line rounded-t-2xl p-5 pb-[calc(20px+env(safe-area-inset-bottom,0px))] space-y-4 anim-modal">
+        <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-ink">All Onboarding Sections</span>
+            <button type="button" id="empMobileSheetClose" class="px-3 py-1 rounded-lg bg-canvas border border-line text-xs font-medium text-muted">Close</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-etab="overview" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">Overview</button>
+            <button type="button" data-etab="kyc" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">01 · Primary KYC</button>
+            <button type="button" data-etab="bgv" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">02–03 · BGV &amp; Refs</button>
+            <button type="button" data-etab="payroll" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">04 · Payroll &amp; Tax</button>
+            <button type="button" data-etab="compliance" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">05–06 · Legal &amp; Quiz</button>
+            <button type="button" data-etab="it" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">07–08 · IT &amp; InfoSec</button>
+            <button type="button" data-etab="tasks" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">09 · Tasks</button>
+            <button type="button" data-etab="orientation" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">10 · Orientation</button>
+            <button type="button" data-etab="offer" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">12 · Final Offer</button>
+            <button type="button" data-etab="support" class="emp-sheet-nav p-3 rounded-xl bg-canvas border border-line text-left text-xs font-semibold text-ink">Help Desk</button>
+        </div>
     </div>
 </div>
 
