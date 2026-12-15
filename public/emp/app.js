@@ -43,6 +43,9 @@
             };
             if (type === 'send') { playTone(587.33, 0, 0.1, 0.06, 'sine'); playTone(880, 0.07, 0.15, 0.07, 'sine'); }
             else if (type === 'book') { playTone(523.25, 0, 0.11, 0.06, 'triangle'); playTone(659.25, 0.08, 0.11, 0.06, 'triangle'); playTone(783.99, 0.16, 0.2, 0.07, 'triangle'); }
+            else if (type === 'alert') { playTone(659.25, 0, 0.12, 0.06, 'triangle'); playTone(880, 0.1, 0.12, 0.06, 'triangle'); playTone(987.77, 0.2, 0.22, 0.07, 'triangle'); }
+            else if (type === 'tab') { playTone(540, 0, 0.05, 0.035, 'sine'); playTone(720, 0.035, 0.06, 0.035, 'sine'); }
+            else if (type === 'click') { playTone(780, 0, 0.035, 0.03, 'sine'); }
             else if (type === 'error') { playTone(220, 0, 0.14, 0.05, 'sawtooth'); playTone(185, 0.1, 0.16, 0.05, 'sawtooth'); }
             else { playTone(660, 0, 0.08, 0.05, 'sine'); }
         } catch (e) {}
@@ -247,12 +250,14 @@
         var modal = document.getElementById('empForcedModal');
         if (!modal) return;
         if (!empAlerts.length) { modal.style.display = 'none'; return; }
+        var wasHidden = modal.style.display === 'none' || !modal.style.display;
         var a = empAlerts[0];
         document.getElementById('empForcedSender').textContent = 'Message from ' + (a.senderName || 'Reporting Manager');
         document.getElementById('empForcedTitle').textContent = a.title || 'Action Required';
         document.getElementById('empForcedMessage').textContent = a.message || '';
         document.getElementById('empForcedAnswer').value = '';
         modal.style.display = 'flex';
+        if (wasHidden) playUiSound('alert');
     }
 
     async function saveEmployee(payload, toastMsg) {
@@ -274,6 +279,7 @@
     }
 
     function switchTab(tab) {
+        if (activeTab !== tab) playUiSound('tab');
         activeTab = tab;
         document.querySelectorAll('.emp-nav-btn').forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-etab') === tab);
@@ -463,7 +469,7 @@
 
                         '<div class="e-card p-5 flex items-center justify-between gap-4">' +
                             '<div><div class="text-xs font-semibold text-muted">Pre-Sem Exam Schedule</div><div class="text-xl font-bold tabular-nums text-ink mt-0.5">' + examCount + ' Declared</div></div>' +
-                            '<button type="button" data-jump-tab="bgv" class="emp-jump-btn px-4 py-2 rounded-full bg-canvas hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer shrink-0">Manage &rarr;</button>' +
+                            '<button type="button" data-jump-tab="bgv" class="emp-jump-btn px-4 py-2 rounded-full bg-canvas hover:bg-surface hover:border-[var(--brand)]/40 border border-line text-xs font-semibold text-ink cursor-pointer shrink-0">Manage &rarr;</button>' +
                         '</div>' +
 
                         '<div class="e-card p-5 space-y-3">' +
@@ -521,20 +527,6 @@
                     '<div><label class="block text-xs font-medium text-ink mb-1">Pincode &amp; City</label><input id="kycPincode" type="text" value="' + escapeHtml(k.pincode || e.city || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
                     '<div><label class="block text-xs font-medium text-ink mb-1">Address Proof URL</label><input id="kycAddrProofUrl" type="url" value="' + escapeHtml(k.addressProofUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
                 '</div>';
-        } else if (sub === 'exams') {
-            var examList = Array.isArray(b.examDates) ? b.examDates : [];
-            subHtml =
-                '<div class="space-y-3">' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
-                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
-                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
-                    '</div>' +
-                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
-                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
-                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
-                '</div>';
         } else {
             subHtml =
                 '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
@@ -556,14 +548,14 @@
                     (st.adminNote ? '<p class="text-xs text-amber-600 mt-1">' + escapeHtml(st.adminNote) + '</p>' : '') + '</div>' +
                 '</div>' +
 
-                '<div class="e-card p-5 space-y-4 border-l-[3px] border-l-[var(--brand)]">' +
+                '<div class="e-card p-5 space-y-4 border-l-[3px] ' + (kycUrl ? 'border-l-[var(--brand)]' : 'border-l-amber-500') + '">' +
                     '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
-                        '<div><div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-canvas border border-line text-ink">Step 1 of 2 &middot; Mandatory</span><h2 class="text-sm font-bold text-ink">External KYC Verification</h2></div><p class="text-xs text-muted mt-1">Open the external verification portal, complete your check, and save the Reference ID below.</p></div>' +
-                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2.5 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">Open KYC Verification &rarr;</button>' : '<span class="text-xs text-amber-600 font-medium">KYC Link Pending from Admin</span>') +
+                        '<div><div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-canvas border border-line text-ink">Step 1 of 2 &middot; Mandatory</span>' + (!kycUrl ? '<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-600">Locked &middot; Link Pending</span>' : '') + '<h2 class="text-sm font-bold text-ink">External KYC Verification</h2></div><p class="text-xs text-muted mt-1">' + (kycUrl ? 'Open the external verification portal, complete your check, and save the Reference ID below.' : 'This section is locked until Admin assigns your External KYC link.') + '</p></div>' +
+                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2.5 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">Open KYC Verification &rarr;</button>' : '<span class="px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-xs text-amber-600 font-semibold shrink-0">KYC Link Pending from Admin</span>') +
                     '</div>' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-line">' +
-                        '<input id="kycRefInput" type="text" value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="Enter External KYC Reference ID / Completion Note..." class="sm:col-span-8 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
-                        '<button type="button" id="markKycSubBtn" class="sm:col-span-4 py-2 px-4 rounded-lg bg-surface hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer">' + (e.kycSubmitted ? 'Update External KYC ✓' : 'Save External KYC') + '</button>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-line ' + (!kycUrl ? 'opacity-60' : '') + '">' +
+                        '<input id="kycRefInput" type="text" ' + (!kycUrl ? 'disabled ' : '') + 'value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="' + (kycUrl ? 'Enter External KYC Reference ID / Completion Note...' : 'Locked until Admin assigns External KYC link...') + '" class="sm:col-span-8 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
+                        '<button type="button" id="markKycSubBtn" ' + (!kycUrl ? 'disabled ' : '') + 'class="sm:col-span-4 py-2 px-4 rounded-lg bg-canvas hover:bg-surface hover:border-[var(--brand)]/40 border border-line text-xs font-semibold text-ink ' + (!kycUrl ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer') + '">' + (!kycUrl ? 'Locked (Link Pending)' : (e.kycSubmitted ? 'Update External KYC ✓' : 'Save External KYC')) + '</button>' +
                     '</div>' +
                 '</div>' +
 
@@ -591,6 +583,10 @@
         if (kBtn) kBtn.addEventListener('click', function () { window.open(kBtn.getAttribute('data-url'), '_blank', 'noopener,noreferrer'); });
 
         document.getElementById('markKycSubBtn').addEventListener('click', function () {
+            if (!kycUrl) {
+                playUiSound('error');
+                return showToast('External KYC is locked until Admin assigns the link.');
+            }
             var ref = document.getElementById('kycRefInput').value.trim();
             var nextKyc = Object.assign({}, k, { externalKycStatus: 'submitted' });
             saveEmployee({ kycSubmitted: true, kycRefNote: ref, kycData: nextKyc, submitStage: 's1_kyc', activityAction: 'Submitted External KYC Confirmation', activityDetail: ref }, 'External KYC marked as submitted.');
@@ -655,20 +651,6 @@
                 '<div class="space-y-3">' +
                     '<div><label class="block text-xs font-medium text-ink mb-1">Past Internship / Employment (if any)</label><textarea id="bgvPastExp" rows="2" placeholder="Company, Role, Duration..." class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(b.pastExperience || '') + '</textarea></div>' +
                     '<div><label class="block text-xs font-medium text-ink mb-1">Academic / Career Gap Explanation (write "None" if no gap)</label><textarea id="bgvGap" rows="2" class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(b.gapExplanation || '') + '</textarea></div>' +
-                '</div>';
-        } else if (sub === 'exams') {
-            var examList = Array.isArray(b.examDates) ? b.examDates : [];
-            subHtml =
-                '<div class="space-y-3">' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
-                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
-                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
-                    '</div>' +
-                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
-                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
-                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
                 '</div>';
         } else {
             subHtml =
@@ -1004,20 +986,6 @@
                     '<div><label class="block text-xs font-medium text-ink mb-1">Speedtest Screenshot URL</label><input id="itSpeedUrl" type="url" value="' + escapeHtml(it.speedtestUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
                     '<div><label class="block text-xs font-medium text-ink mb-1">Power Backup &amp; Desk Photo URL</label><input id="itDeskUrl" type="url" value="' + escapeHtml(it.deskPhotoUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
                 '</div>';
-        } else if (sub === 'exams') {
-            var examList = Array.isArray(b.examDates) ? b.examDates : [];
-            subHtml =
-                '<div class="space-y-3">' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
-                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
-                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
-                    '</div>' +
-                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
-                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
-                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
-                '</div>';
         } else {
             subHtml =
                 '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
@@ -1230,7 +1198,7 @@
                         '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Compensation</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.compensation) + '</div></div>' +
                         '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Probation / Notice</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.probationPeriod + ' / ' + e.noticePeriod) + '</div></div>' +
                     '</div>' +
-                    (offerUrl ? '<div><button type="button" id="openOfferPdfBtn" data-url="' + escapeHtml(offerUrl) + '" class="px-4 py-2 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer">View / Download Offer Letter &rarr;</button></div>' : '') +
+                    (offerUrl ? '<div><button type="button" id="openOfferPdfBtn" data-url="' + escapeHtml(offerUrl) + '" class="px-4 py-2 rounded-lg bg-canvas hover:bg-surface hover:border-[var(--brand)]/40 border border-line text-xs font-semibold text-ink cursor-pointer">View / Download Offer Letter &rarr;</button></div>' : '') +
                     (off.accepted
                         ? '<div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 font-medium">Digitally Accepted by ' + escapeHtml(off.signature || e.fullName) + '</div>'
                         : '<div class="space-y-3 pt-3 border-t border-line">' +
@@ -1383,6 +1351,13 @@
 
         document.querySelectorAll('.emp-nav-btn').forEach(function (b) {
             b.addEventListener('click', function () { switchTab(b.getAttribute('data-etab')); });
+        });
+
+        document.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('button, [role="button"], .emp-jump-btn') : null;
+            if (!btn || btn.disabled) return;
+            if (btn.classList.contains('emp-nav-btn')) return;
+            playUiSound('click');
         });
 
         var mobSheet = document.getElementById('empMobileSheet');
