@@ -96,10 +96,51 @@
                         '<div><label class="block text-[10px] text-muted mb-1">Role</label><input id="eRole-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.role) + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
                         '<div><label class="block text-[10px] text-muted mb-1">Manager</label><input id="eMgr-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.reportingManager || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
                         '<div><label class="block text-[10px] text-muted mb-1">Joining Date</label><input id="eJoin-' + escapeHtml(e.empId) + '" type="date" value="' + escapeHtml(e.joiningDate || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
-                        '<div class="col-span-2 sm:col-span-3"><label class="block text-[10px] text-muted mb-1">External KYC Link (Ditto)</label><input id="eKycLink-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(e.kycLink || '') + '" placeholder="https://..." class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
-                        '<div class="col-span-2"><label class="block text-[10px] text-muted mb-1">Compensation / Stipend</label><input id="eComp-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.compensation || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                        '<div class="col-span-2 sm:col-span-2"><label class="block text-[10px] text-muted mb-1">External KYC Link</label><input id="eKycLink-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(e.kycLink || '') + '" placeholder="https://..." class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                        '<div><label class="block text-[10px] text-muted mb-1">Ext. KYC Status</label><select id="eExtKycSt-' + escapeHtml(e.empId) + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs">' +
+                            ['pending', 'submitted', 'verified', 'rejected'].map(function (o) { return '<option value="' + o + '"' + (((e.kycData || {}).externalKycStatus || (e.kycSubmitted ? 'submitted' : 'pending')) === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') +
+                        '</select></div>' +
+                        '<div><label class="block text-[10px] text-muted mb-1">Manual KYC Status</label><select id="eManKycSt-' + escapeHtml(e.empId) + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs">' +
+                            ['pending', 'submitted', 'verified', 'rejected'].map(function (o) { return '<option value="' + o + '"' + (((e.kycData || {}).manualKycStatus || 'pending') === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') +
+                        '</select></div>' +
+                        '<div><label class="block text-[10px] text-muted mb-1">Compensation / Stipend</label><input id="eComp-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.compensation || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
                         '<div class="flex items-end pb-1"><label class="inline-flex items-center gap-1.5 text-[11px] text-ink cursor-pointer"><input id="eSeq-' + escapeHtml(e.empId) + '" type="checkbox"' + (e.sequentialLock ? ' checked' : '') + ' /><span>Sequential Lock</span></label></div>' +
                     '</div>' +
+
+                    '<details class="rounded-xl bg-canvas border border-line p-3">' +
+                        '<summary class="text-xs font-semibold text-ink cursor-pointer">Inspect &amp; Edit Submitted KYC, BGV, Payroll, Exam Dates &amp; Docs</summary>' +
+                        '<div class="space-y-3 mt-3 pt-3 border-t border-line text-xs">' +
+                            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+                                '<div><label class="block text-[10px] text-muted mb-1">PAN Number</label><input id="eInspPan-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml((e.kycData || {}).pan || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div><label class="block text-[10px] text-muted mb-1">Emergency Contact</label><input id="eInspEmg-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml((e.kycData || {}).emergency1 || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div><label class="block text-[10px] text-muted mb-1">Pincode / City</label><input id="eInspCity-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml((e.kycData || {}).pincode || e.city || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div class="sm:col-span-3"><label class="block text-[10px] text-muted mb-1">Current Address</label><input id="eInspAddr-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml((e.kycData || {}).currentAddress || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div class="sm:col-span-3"><label class="block text-[10px] text-muted mb-1">College NOC Note (Pre-Sem)</label><input id="eInspNoc-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml((e.bgvData || {}).collegeNocNote || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div><label class="block text-[10px] text-muted mb-1">Bank Account No.</label><input id="eInspAcc-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml((e.payrollData || {}).accountNumber || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div><label class="block text-[10px] text-muted mb-1">IFSC Code</label><input id="eInspIfsc-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml((e.payrollData || {}).ifsc || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div><label class="block text-[10px] text-muted mb-1">UPI ID</label><input id="eInspUpi-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml((e.payrollData || {}).upiId || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                            '</div>' +
+                            '<div class="flex flex-wrap gap-1.5">' +
+                                [
+                                    { label: 'Aadhaar', url: (e.kycData || {}).aadhaarUrl },
+                                    { label: 'Selfie', url: (e.kycData || {}).photoUrl },
+                                    { label: 'Addr Proof', url: (e.kycData || {}).addressProofUrl },
+                                    { label: '10th', url: (e.bgvData || {}).tenthUrl },
+                                    { label: '12th', url: (e.bgvData || {}).twelfthUrl },
+                                    { label: 'Grad', url: (e.bgvData || {}).gradUrl },
+                                    { label: 'Resume', url: (e.bgvData || {}).resumeUrl },
+                                    { label: 'Cheque', url: (e.payrollData || {}).chequeUrl },
+                                    { label: 'Speedtest', url: (e.itAuditData || {}).speedtestUrl },
+                                    { label: 'Desk', url: (e.itAuditData || {}).deskPhotoUrl }
+                                ].map(function (doc) {
+                                    return doc.url ? '<a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-surface border border-line text-[11px] font-medium text-ink hover:underline">View ' + doc.label + '</a>' : '<span class="px-2 py-1 rounded bg-surface/50 border border-line text-[10px] text-muted">' + doc.label + ': —</span>';
+                                }).join('') +
+                            '</div>' +
+                            (Array.isArray((e.bgvData || {}).examDates) && e.bgvData.examDates.length
+                                ? '<div class="p-2.5 rounded bg-surface border border-line text-[11px]"><strong>University Exam Dates:</strong> ' + e.bgvData.examDates.map(function (ex) { return escapeHtml(ex.date + ' (' + ex.subject + ' - ' + ex.mode + ')'); }).join(', ') + '</div>'
+                                : '<div class="text-[11px] text-muted">University Exam Dates: None declared</div>') +
+                        '</div>' +
+                    '</details>' +
 
                     '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">' + stagesHtml + '</div>' +
 
@@ -301,6 +342,23 @@
                     offerLetterUrl: document.getElementById('eOffUrl-' + id).value.trim()
                 });
 
+                var nextKyc = Object.assign({}, empObj.kycData || {}, {
+                    externalKycStatus: document.getElementById('eExtKycSt-' + id).value,
+                    manualKycStatus: document.getElementById('eManKycSt-' + id).value,
+                    pan: document.getElementById('eInspPan-' + id).value.trim().toUpperCase(),
+                    emergency1: document.getElementById('eInspEmg-' + id).value.trim(),
+                    pincode: document.getElementById('eInspCity-' + id).value.trim(),
+                    currentAddress: document.getElementById('eInspAddr-' + id).value.trim()
+                });
+                var nextBgv = Object.assign({}, empObj.bgvData || {}, {
+                    collegeNocNote: document.getElementById('eInspNoc-' + id).value.trim()
+                });
+                var nextPay = Object.assign({}, empObj.payrollData || {}, {
+                    accountNumber: document.getElementById('eInspAcc-' + id).value.trim(),
+                    ifsc: document.getElementById('eInspIfsc-' + id).value.trim().toUpperCase(),
+                    upiId: document.getElementById('eInspUpi-' + id).value.trim()
+                });
+
                 var payload = {
                     newEmpId: document.getElementById('eId-' + id).value.trim(),
                     password: document.getElementById('ePass-' + id).value.trim(),
@@ -312,6 +370,9 @@
                     compensation: document.getElementById('eComp-' + id).value.trim(),
                     sequentialLock: document.getElementById('eSeq-' + id).checked,
                     stageStatuses: nextStages,
+                    kycData: nextKyc,
+                    bgvData: nextBgv,
+                    payrollData: nextPay,
                     itProvisioning: nextProv,
                     tasksData: nextTasks,
                     orientationData: nextOrient,

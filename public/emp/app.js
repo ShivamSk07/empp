@@ -187,7 +187,21 @@
             if (empConfig.announcementBanner && empConfig.announcementBanner.trim()) {
                 bar.textContent = empConfig.announcementBanner.trim();
                 bar.classList.remove('hidden');
-            } else {
+            } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
+        } else {
                 bar.textContent = '';
                 bar.classList.add('hidden');
             }
@@ -338,6 +352,10 @@
         ];
 
         var def = e.deferralRequest || {};
+        var kycObj = e.kycData || {};
+        var extKycSt = kycObj.externalKycStatus || (e.kycSubmitted ? 'submitted' : 'pending');
+        var manKycSt = kycObj.manualKycStatus || 'pending';
+        var examCount = Array.isArray((e.bgvData || {}).examDates) ? e.bgvData.examDates.length : 0;
 
         el.innerHTML =
             '<div class="space-y-5 anim-enter">' +
@@ -347,6 +365,8 @@
                             '<span class="px-2.5 py-0.5 rounded bg-canvas border border-line text-[10px] font-semibold text-ink">' + escapeHtml(e.empId) + '</span>' +
                             '<span class="px-2.5 py-0.5 rounded bg-canvas border border-line text-[10px] font-medium text-muted">' + escapeHtml(e.role) + '</span>' +
                             '<span class="px-2.5 py-0.5 rounded border text-[10px] font-semibold ' + (stats.day1Cleared ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30' : 'bg-amber-500/10 text-amber-600 border-amber-500/30') + '">' + (stats.day1Cleared ? 'Day-1 Cleared to Join' : 'Day-1 Blocked — ' + stats.pendingCount + ' Pending') + '</span>' +
+                            '<span class="px-2.5 py-0.5 rounded border text-[10px] font-semibold ' + getStageBadgeClass(extKycSt) + '">Ext. KYC: ' + escapeHtml(extKycSt) + '</span>' +
+                            '<span class="px-2.5 py-0.5 rounded border text-[10px] font-semibold ' + getStageBadgeClass(manKycSt) + '">Manual KYC: ' + escapeHtml(manKycSt) + '</span>' +
                         '</div>' +
                         '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-ink truncate">' + escapeHtml(e.fullName) + '</h1>' +
                         '<div class="text-xs text-muted">Reporting Manager: <strong class="text-ink">' + escapeHtml(e.reportingManager || 'Assigned') + '</strong> &middot; Joining Date: <strong class="text-ink">' + escapeHtml(e.joiningDate) + '</strong></div>' +
@@ -402,6 +422,22 @@
                         '<button type="button" id="submitDefBtn" class="w-full py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Request Date Change</button>' +
                     '</div>' +
                 '</div>' +
+
+                '<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
+                    '<div class="lg:col-span-8 e-card p-5 space-y-3">' +
+                        '<div class="flex items-center justify-between"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Recent Activity Timeline</h2><span class="text-[10px] text-muted">Live Synced</span></div>' +
+                        (empLogs.length
+                            ? '<div class="divide-y divide-line">' + empLogs.slice(0, 6).map(function (lg) {
+                                var dt = lg.createdAt ? new Date(lg.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+                                return '<div class="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs"><div class="min-w-0"><span class="font-semibold text-ink">' + escapeHtml(lg.action) + '</span>' + (lg.detail ? ' <span class="text-muted">— ' + escapeHtml(lg.detail) + '</span>' : '') + '</div><span class="text-[10px] text-muted shrink-0 tabular-nums">' + escapeHtml(dt) + '</span></div>';
+                              }).join('') + '</div>'
+                            : '<div class="text-xs text-muted">No recent activity yet.</div>') +
+                    '</div>' +
+                    '<div class="lg:col-span-4 e-card p-5 flex flex-col justify-between space-y-3">' +
+                        '<div><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Pre-Sem Exam Schedule</h2><div class="text-2xl font-bold tabular-nums text-ink mt-1.5">' + examCount + ' Declared</div><p class="text-xs text-muted mt-0.5">Declare upcoming university exam dates in BGV.</p></div>' +
+                        '<button type="button" data-jump-tab="bgv" class="emp-jump-btn w-full py-2 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer">Manage Exam Dates &rarr;</button>' +
+                    '</div>' +
+                '</div>' +
             '</div>';
 
         document.getElementById('submitDefBtn').addEventListener('click', async function () {
@@ -446,6 +482,20 @@
                     '<div><label class="block text-xs font-medium text-ink mb-1">Pincode &amp; City</label><input id="kycPincode" type="text" value="' + escapeHtml(k.pincode || e.city || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
                     '<div><label class="block text-xs font-medium text-ink mb-1">Address Proof URL</label><input id="kycAddrProofUrl" type="url" value="' + escapeHtml(k.addressProofUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
                 '</div>';
+        } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
         } else {
             subHtml =
                 '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
@@ -456,25 +506,30 @@
                 '</div>';
         }
 
+        var extKycSt = k.externalKycStatus || (e.kycSubmitted ? 'submitted' : 'pending');
+        var manKycSt = k.manualKycStatus || 'pending';
+
         el.innerHTML =
             '<div class="space-y-5 anim-enter">' +
                 '<div class="e-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
-                    '<div><div class="flex items-center gap-2"><h1 class="text-base font-bold text-ink">Stage 01 — Primary KYC &amp; Identity</h1><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st.status) + '">' + escapeHtml(st.status) + '</span></div>' +
+                    '<div><div class="flex flex-wrap items-center gap-2"><h1 class="text-base font-bold text-ink">Stage 01 — Dual Mandatory KYC Verification</h1><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st.status) + '">Stage: ' + escapeHtml(st.status) + '</span><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(extKycSt) + '">External: ' + escapeHtml(extKycSt) + '</span><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(manKycSt) + '">Manual: ' + escapeHtml(manKycSt) + '</span></div>' +
+                    '<p class="text-xs text-muted mt-1">Both External KYC Verification and Manual PAN/Aadhaar KYC are mandatory to clear Stage 01.</p>' +
                     (st.adminNote ? '<p class="text-xs text-amber-600 mt-1">' + escapeHtml(st.adminNote) + '</p>' : '') + '</div>' +
                 '</div>' +
 
-                '<div class="e-card p-5 space-y-3 border-l-[3px] border-l-[var(--brand)]">' +
+                '<div class="e-card p-5 space-y-4 border-l-[3px] border-l-[var(--brand)]">' +
                     '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
-                        '<div><h2 class="text-sm font-semibold text-ink">External KYC Verification</h2><p class="text-xs text-muted mt-0.5">Complete verification via the assigned link, then submit confirmation below.</p></div>' +
-                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">Complete KYC &rarr;</button>' : '<span class="text-xs text-amber-600 font-medium">KYC Link Pending from Admin</span>') +
+                        '<div><div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-canvas border border-line text-ink">Mandatory Part A</span><h2 class="text-sm font-bold text-ink">External KYC Verification</h2></div><p class="text-xs text-muted mt-1">Step 1: Open the verification portal &rarr; Step 2: Complete verification &rarr; Step 3: Submit your Reference ID below.</p></div>' +
+                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2.5 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">Open KYC Verification &rarr;</button>' : '<span class="text-xs text-amber-600 font-medium">KYC Link Pending from Admin</span>') +
                     '</div>' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2 border-t border-line">' +
-                        '<input id="kycRefInput" type="text" value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="KYC Reference ID / Completion Note..." class="sm:col-span-8 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
-                        '<button type="button" id="markKycSubBtn" class="sm:col-span-4 py-2 px-4 rounded-lg bg-surface hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer">' + (e.kycSubmitted ? 'KYC Marked Submitted ✓' : 'Mark KYC Submitted') + '</button>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-line">' +
+                        '<input id="kycRefInput" type="text" value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="Step 2: Enter External KYC Reference ID / Completion Note..." class="sm:col-span-8 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
+                        '<button type="button" id="markKycSubBtn" class="sm:col-span-4 py-2 px-4 rounded-lg bg-surface hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer">' + (e.kycSubmitted ? 'External KYC Submitted ✓' : 'Step 3: Mark Submitted') + '</button>' +
                     '</div>' +
                 '</div>' +
 
                 '<div class="e-card p-5 space-y-4">' +
+                    '<div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-canvas border border-line text-ink">Mandatory Part B</span><h2 class="text-sm font-bold text-ink">Manual PAN, Aadhaar &amp; Address KYC</h2></div>' +
                     '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
                         [{ id: 'identity', label: 'Identity Proofs' }, { id: 'address', label: 'Addresses' }, { id: 'family', label: 'Family & Emergency' }].map(function (t) {
                             return '<button type="button" data-ksub="' + t.id + '" class="kyc-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
@@ -490,7 +545,8 @@
 
         document.getElementById('markKycSubBtn').addEventListener('click', function () {
             var ref = document.getElementById('kycRefInput').value.trim();
-            saveEmployee({ kycSubmitted: true, kycRefNote: ref, submitStage: 's1_kyc', activityAction: 'Submitted KYC Confirmation', activityDetail: ref }, 'KYC marked as submitted for review.');
+            var nextKyc = Object.assign({}, k, { externalKycStatus: 'submitted' });
+            saveEmployee({ kycSubmitted: true, kycRefNote: ref, kycData: nextKyc, submitStage: 's1_kyc', activityAction: 'Submitted External KYC Confirmation', activityDetail: ref }, 'External KYC marked as submitted.');
         });
 
         el.querySelectorAll('.kyc-sub-btn').forEach(function (b) {
@@ -498,7 +554,7 @@
         });
 
         document.getElementById('saveKycBtn').addEventListener('click', function () {
-            var next = Object.assign({}, k);
+            var next = Object.assign({}, k, { manualKycStatus: 'submitted' });
             if (sub === 'identity') {
                 next.pan = document.getElementById('kycPan').value.trim().toUpperCase();
                 next.aadhaarUrl = document.getElementById('kycAadhaarUrl').value.trim();
@@ -509,7 +565,21 @@
                 next.permanentAddress = document.getElementById('kycPermAddr').value.trim();
                 next.pincode = document.getElementById('kycPincode').value.trim();
                 next.addressProofUrl = document.getElementById('kycAddrProofUrl').value.trim();
-            } else {
+            } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
+        } else {
                 next.parentName = document.getElementById('kycParent').value.trim();
                 next.bloodGroup = document.getElementById('kycBlood').value.trim();
                 next.emergency1 = document.getElementById('kycEmg1').value.trim();
@@ -553,6 +623,20 @@
                     '<div><label class="block text-xs font-medium text-ink mb-1">Past Internship / Employment (if any)</label><textarea id="bgvPastExp" rows="2" placeholder="Company, Role, Duration..." class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(b.pastExperience || '') + '</textarea></div>' +
                     '<div><label class="block text-xs font-medium text-ink mb-1">Academic / Career Gap Explanation (write "None" if no gap)</label><textarea id="bgvGap" rows="2" class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(b.gapExplanation || '') + '</textarea></div>' +
                 '</div>';
+        } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
         } else {
             subHtml =
                 '<div class="space-y-3">' +
@@ -576,7 +660,7 @@
                 '</div>' +
                 '<div class="e-card p-5 space-y-4">' +
                     '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
-                        [{ id: 'academics', label: 'Academics & College NOC' }, { id: 'gap', label: 'Experience / Gap' }, { id: 'refs', label: '3 Mandatory References' }].map(function (t) {
+                        [{ id: 'academics', label: 'Academics & College NOC' }, { id: 'gap', label: 'Experience / Gap' }, { id: 'exams', label: 'University Exam Dates' }, { id: 'refs', label: '3 Mandatory References' }].map(function (t) {
                             return '<button type="button" data-bsub="' + t.id + '" class="bgv-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
                         }).join('') +
                     '</div>' +
@@ -589,9 +673,35 @@
             btn.addEventListener('click', function () { subTabs.bgv = btn.getAttribute('data-bsub'); renderBgvTab(el); });
         });
 
+        var addEx = document.getElementById('addExamBtn');
+        if (addEx) {
+            addEx.addEventListener('click', function () {
+                var dt = document.getElementById('exDateInp').value;
+                var subj = document.getElementById('exSubjInp').value.trim();
+                var mode = document.getElementById('exModeInp').value;
+                if (!dt || !subj) return showToast('Enter exam date and subject.');
+                var list = Array.isArray(b.examDates) ? b.examDates.slice() : [];
+                list.push({ date: dt, subject: subj, mode: mode });
+                saveEmployee({ bgvData: Object.assign({}, b, { examDates: list }), activityAction: 'Added University Exam Date', activityDetail: dt + ' · ' + subj }, 'Exam date added.');
+            });
+        }
+
+        el.querySelectorAll('.del-exam-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var idx = Number(btn.getAttribute('data-del-ex'));
+                var list = Array.isArray(b.examDates) ? b.examDates.slice() : [];
+                list.splice(idx, 1);
+                saveEmployee({ bgvData: Object.assign({}, b, { examDates: list }), activityAction: 'Removed University Exam Date' }, 'Exam date removed.');
+            });
+        });
+
         document.getElementById('saveBgvBtn').addEventListener('click', function () {
             var next = Object.assign({}, b);
             var stageToSubmit = 's2_bgv';
+            if (sub === 'exams') {
+                saveEmployee({ bgvData: next, submitStage: 's2_bgv', activityAction: 'Saved Exam Schedule' }, 'Exam schedule saved.');
+                return;
+            }
             if (sub === 'academics') {
                 next.tenthDetails = document.getElementById('bgv10').value.trim();
                 next.tenthUrl = document.getElementById('bgv10Url').value.trim();
@@ -604,7 +714,21 @@
             } else if (sub === 'gap') {
                 next.pastExperience = document.getElementById('bgvPastExp').value.trim();
                 next.gapExplanation = document.getElementById('bgvGap').value.trim();
-            } else {
+            } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
+        } else {
                 stageToSubmit = 's3_refs';
                 next.references = [0, 1, 2].map(function (i) {
                     return {
@@ -704,11 +828,39 @@
                     '<label class="flex items-start gap-2.5 p-4 rounded-xl bg-canvas border border-line cursor-pointer"><input id="intBgvConsent" type="checkbox"' + (comp.bgvConsent ? ' checked' : '') + ' class="mt-0.5" /><span class="text-xs text-ink">I authorize Vforever and its verification partners to conduct academic, identity, and reference background checks.</span></label>' +
                     '<div class="flex justify-end"><button type="button" id="saveIntBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Save Integrity Declaration</button></div>' +
                 '</div>';
+        } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
         } else {
             var acc6 = getStageAccess(e, 's6_quiz');
             if (!acc6.allowed) {
                 subHtml = '<div class="p-6 text-center text-xs text-muted">' + escapeHtml(acc6.reason) + '</div>';
-            } else {
+            } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
+        } else {
                 subHtml =
                     '<div class="space-y-4">' +
                         '<div class="flex items-center justify-between text-xs"><span class="font-semibold text-ink">Mandatory 100% Pass Assessment (' + quiz.length + ' Questions)</span>' +
@@ -819,6 +971,20 @@
                     '<div><label class="block text-xs font-medium text-ink mb-1">Speedtest Screenshot URL</label><input id="itSpeedUrl" type="url" value="' + escapeHtml(it.speedtestUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
                     '<div><label class="block text-xs font-medium text-ink mb-1">Power Backup &amp; Desk Photo URL</label><input id="itDeskUrl" type="url" value="' + escapeHtml(it.deskPhotoUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
                 '</div>';
+        } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
         } else {
             subHtml =
                 '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
@@ -860,7 +1026,21 @@
                 next.broadband = document.getElementById('itNet').value.trim();
                 next.speedtestUrl = document.getElementById('itSpeedUrl').value.trim();
                 next.deskPhotoUrl = document.getElementById('itDeskUrl').value.trim();
-            } else {
+            } else if (sub === 'exams') {
+            var examList = Array.isArray(b.examDates) ? b.examDates : [];
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
+                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
+                    '</div>' +
+                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
+                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
+                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
+                '</div>';
+        } else {
                 next.githubUser = document.getElementById('itGhUser').value.trim();
                 next.sshFingerprint = document.getElementById('itSsh').value.trim();
                 next.github2fa = document.getElementById('it2fa').checked;

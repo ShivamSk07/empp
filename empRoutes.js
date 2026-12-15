@@ -90,10 +90,14 @@ function mapEmployeeRow(row, includePassword) {
         kycRefNote: row.kyc_ref_note || '',
         sequentialLock: row.sequential_lock !== false,
         stageStatuses: Object.assign(createDefaultStageStatuses(), row.stage_statuses || {}),
-        kycData: row.kyc_data || {},
+        kycData: Object.assign({
+            externalKycStatus: row.kyc_submitted ? 'submitted' : 'pending',
+            manualKycStatus: 'pending'
+        }, row.kyc_data || {}),
         bgvData: Object.assign({
             collegeNocNote: 'Pre-Sem Joining — Final exams pending, so College NOC not required at this stage',
-            nocRequired: false
+            nocRequired: false,
+            examDates: []
         }, row.bgv_data || {}),
         payrollData: row.payroll_data || {},
         complianceData: row.compliance_data || {},
@@ -777,6 +781,15 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
                     offer_data = COALESCE($22::jsonb, offer_data),
                     admin_remarks = COALESCE($23, admin_remarks),
                     bgv_data = COALESCE($24::jsonb, bgv_data),
+                    kyc_data = COALESCE($25::jsonb, kyc_data),
+                    payroll_data = COALESCE($26::jsonb, payroll_data),
+                    compliance_data = COALESCE($27::jsonb, compliance_data),
+                    it_audit_data = COALESCE($28::jsonb, it_audit_data),
+                    email = COALESCE($29, email),
+                    phone = COALESCE($30, phone),
+                    city = COALESCE($31, city),
+                    kyc_submitted = COALESCE($32, kyc_submitted),
+                    kyc_ref_note = COALESCE($33, kyc_ref_note),
                     last_updated = NOW()
                 WHERE emp_id = $1
                 RETURNING *`,
@@ -804,7 +817,16 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
                     b.deferralRequest ? JSON.stringify(b.deferralRequest) : null,
                     b.offerData ? JSON.stringify(b.offerData) : null,
                     b.adminRemarks !== undefined ? b.adminRemarks : null,
-                    b.bgvData ? JSON.stringify(b.bgvData) : null
+                    b.bgvData ? JSON.stringify(b.bgvData) : null,
+                    b.kycData ? JSON.stringify(b.kycData) : null,
+                    b.payrollData ? JSON.stringify(b.payrollData) : null,
+                    b.complianceData ? JSON.stringify(b.complianceData) : null,
+                    b.itAuditData ? JSON.stringify(b.itAuditData) : null,
+                    b.email !== undefined ? b.email : null,
+                    b.phone !== undefined ? b.phone : null,
+                    b.city !== undefined ? b.city : null,
+                    b.kycSubmitted !== undefined ? Boolean(b.kycSubmitted) : null,
+                    b.kycRefNote !== undefined ? b.kycRefNote : null
                 ]
             );
             if (result.rows.length === 0) {
