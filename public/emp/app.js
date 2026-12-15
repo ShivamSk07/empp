@@ -19,7 +19,20 @@
     var lastSyncSig = '';
     var syncTimer = null;
     var toastTimer = null;
+    var _lockedSoundTimer = null;
     var _audioCtx = null;
+    var SECTION_CURSOR_COLORS = {
+        overview: '#6366F1',
+        kyc: '#06B6D4',
+        bgv: '#8B5CF6',
+        payroll: '#10B981',
+        compliance: '#F59E0B',
+        it: '#38BDF8',
+        tasks: '#EC4899',
+        orientation: '#14B8A6',
+        offer: '#22C55E',
+        support: '#F97316'
+    };
 
     function playUiSound(type) {
         try {
@@ -43,6 +56,8 @@
             };
             if (type === 'send') { playTone(587.33, 0, 0.1, 0.06, 'sine'); playTone(880, 0.07, 0.15, 0.07, 'sine'); }
             else if (type === 'book') { playTone(523.25, 0, 0.11, 0.06, 'triangle'); playTone(659.25, 0.08, 0.11, 0.06, 'triangle'); playTone(783.99, 0.16, 0.2, 0.07, 'triangle'); }
+            else if (type === 'login') { playTone(523.25, 0, 0.09, 0.055, 'sine'); playTone(659.25, 0.07, 0.09, 0.055, 'sine'); playTone(783.99, 0.14, 0.1, 0.06, 'sine'); playTone(1046.5, 0.22, 0.22, 0.065, 'sine'); }
+            else if (type === 'aww') { playTone(415.3, 0, 0.16, 0.055, 'triangle'); playTone(349.23, 0.14, 0.17, 0.055, 'triangle'); playTone(277.18, 0.29, 0.2, 0.055, 'triangle'); playTone(207.65, 0.46, 0.34, 0.05, 'sine'); }
             else if (type === 'alert') { playTone(659.25, 0, 0.12, 0.06, 'triangle'); playTone(880, 0.1, 0.12, 0.06, 'triangle'); playTone(987.77, 0.2, 0.22, 0.07, 'triangle'); }
             else if (type === 'tab') { playTone(540, 0, 0.05, 0.035, 'sine'); playTone(720, 0.035, 0.06, 0.035, 'sine'); }
             else if (type === 'click') { playTone(780, 0, 0.035, 0.03, 'sine'); }
@@ -91,25 +106,37 @@
         return data;
     }
 
-    function updateThemeButtons() {
-        var isDark = document.documentElement.classList.contains('dark');
-        document.querySelectorAll('.theme-toggle-btn').forEach(function (btn) {
-            var ic = btn.querySelector('.theme-icon');
-            var lb = btn.querySelector('.theme-label');
-            if (ic) ic.textContent = isDark ? '☀' : '☾';
-            if (lb) lb.textContent = isDark ? 'Light' : 'Dark';
-        });
+    function initTheme() {
+        document.documentElement.classList.add('dark');
+        try { localStorage.setItem('vf_theme', 'dark'); } catch (e) {}
     }
 
-    function initTheme() {
-        updateThemeButtons();
-        document.querySelectorAll('.theme-toggle-btn').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var isDark = document.documentElement.classList.toggle('dark');
-                try { localStorage.setItem('vf_theme', isDark ? 'dark' : 'light'); } catch (e) {}
-                updateThemeButtons();
-            });
-        });
+    function updateCursorSectionColor(tab) {
+        var inner = document.getElementById('empCustomCursorInner');
+        if (!inner) return;
+        inner.style.color = SECTION_CURSOR_COLORS[tab] || '#6366F1';
+    }
+
+    function initCustomCursor() {
+        var cursor = document.getElementById('empCustomCursor');
+        if (!cursor) return;
+        if (!window.matchMedia || !window.matchMedia('(pointer: fine) and (hover: hover)').matches) return;
+        document.body.classList.add('custom-cursor-active');
+        updateCursorSectionColor(activeTab);
+
+        document.addEventListener('mousemove', function (e) {
+            cursor.style.opacity = '1';
+            cursor.style.transform = 'translate3d(' + (e.clientX - 4) + 'px, ' + (e.clientY - 3) + 'px, 0)';
+            var target = e.target;
+            var lockedEl = target && target.closest ? target.closest('button:disabled, input:disabled, textarea:disabled, select:disabled, [data-locked="true"]') : null;
+            var interEl = target && target.closest ? target.closest('button:not(:disabled), a, select:not(:disabled), input:not(:disabled), textarea:not(:disabled), [role="button"], .emp-jump-btn, .emp-nav-btn, .emp-sheet-nav, .cursor-pointer') : null;
+            cursor.classList.toggle('is-locked', Boolean(lockedEl));
+            cursor.classList.toggle('is-hover', Boolean(interEl && !lockedEl));
+        }, { passive: true });
+
+        document.addEventListener('mousedown', function () { cursor.classList.add('is-down'); }, { passive: true });
+        document.addEventListener('mouseup', function () { cursor.classList.remove('is-down'); }, { passive: true });
+        document.addEventListener('mouseleave', function () { cursor.style.opacity = '0'; });
     }
 
     function getStageBadgeClass(st) {
@@ -281,6 +308,7 @@
     function switchTab(tab) {
         if (activeTab !== tab) playUiSound('tab');
         activeTab = tab;
+        updateCursorSectionColor(tab);
         document.querySelectorAll('.emp-nav-btn').forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-etab') === tab);
         });
@@ -289,17 +317,30 @@
     }
 
     function renderLockedGate(stageNum, stageTitle, reason) {
-        return '<div class="e-card p-8 text-center space-y-3 anim-enter max-w-lg mx-auto my-6">' +
-            '<div class="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Stage ' + escapeHtml(stageNum) + ' Locked</div>' +
-            '<h2 class="text-base font-bold text-ink">' + escapeHtml(stageTitle) + '</h2>' +
-            '<p class="text-xs text-muted leading-relaxed">' + escapeHtml(reason) + '</p>' +
-            '<button type="button" data-jump-tab="overview" class="emp-jump-btn px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Return to Overview</button>' +
+        return '<div id="empLockedGateCard" data-locked="true" class="e-card p-4 sm:p-5 anim-enter max-w-xl mx-auto my-4 bg-[#161A26] border border-white/10">' +
+            '<div class="flex items-start gap-3.5">' +
+                '<div class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-amber-400 shrink-0">' +
+                    '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
+                '</div>' +
+                '<div class="min-w-0 flex-1 space-y-1">' +
+                    '<div class="flex flex-wrap items-center gap-2">' +
+                        '<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold uppercase tracking-wider text-amber-300">Stage ' + escapeHtml(stageNum) + ' Locked</span>' +
+                    '</div>' +
+                    '<h2 class="text-sm sm:text-base font-bold text-ink truncate">' + escapeHtml(stageTitle) + '</h2>' +
+                    '<p class="text-xs text-muted leading-relaxed">' + escapeHtml(reason) + '</p>' +
+                    '<div class="flex flex-wrap items-center gap-2 pt-2">' +
+                        '<button type="button" data-jump-tab="overview" class="emp-jump-btn px-3.5 py-1.5 rounded-full brand-grad text-[11px] font-semibold cursor-pointer">Overview &rarr;</button>' +
+                        '<button type="button" id="empLockedNudgeBtn" data-reason="' + escapeHtml(reason) + '" class="px-3.5 py-1.5 rounded-full bg-[#1E2333] hover:bg-[#272D40] border border-white/10 text-[11px] font-semibold text-ink cursor-pointer">Check Unlock Rule</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
         '</div>';
     }
 
     function renderActiveTab() {
         var el = document.getElementById('empMainContent');
         if (!el || !empData) return;
+        if (_lockedSoundTimer) { clearTimeout(_lockedSoundTimer); _lockedSoundTimer = null; }
         if (activeTab === 'overview') renderOverview(el);
         else if (activeTab === 'kyc') renderKycTab(el);
         else if (activeTab === 'bgv') renderBgvTab(el);
@@ -314,6 +355,22 @@
         el.querySelectorAll('.emp-jump-btn').forEach(function (b) {
             b.addEventListener('click', function () { switchTab(b.getAttribute('data-jump-tab')); });
         });
+
+        var lockedCard = el.querySelector('#empLockedGateCard');
+        var kycLocked = activeTab === 'kyc' && !normalizeUrl(empData.kycLink);
+        if (lockedCard || kycLocked) {
+            _lockedSoundTimer = setTimeout(function () { playUiSound('aww'); }, 950);
+        }
+        var nudgeBtn = el.querySelector('#empLockedNudgeBtn');
+        if (nudgeBtn && lockedCard) {
+            nudgeBtn.addEventListener('click', function () {
+                lockedCard.classList.remove('shake-error');
+                void lockedCard.offsetWidth;
+                lockedCard.classList.add('shake-error');
+                playUiSound('aww');
+                showToast(nudgeBtn.getAttribute('data-reason') || 'Complete previous stages to unlock.');
+            });
+        }
     }
 
     /* ---------------- TAB 1: OVERVIEW ---------------- */
@@ -548,26 +605,26 @@
                     (st.adminNote ? '<p class="text-xs text-amber-600 mt-1">' + escapeHtml(st.adminNote) + '</p>' : '') + '</div>' +
                 '</div>' +
 
-                '<div class="e-card p-5 space-y-4 border-l-[3px] ' + (kycUrl ? 'border-l-[var(--brand)]' : 'border-l-amber-500') + '">' +
+                '<div data-locked="' + (!kycUrl ? 'true' : 'false') + '" class="e-card p-4 sm:p-5 space-y-3.5 border-l-[3px] ' + (kycUrl ? 'border-l-[var(--brand)]' : 'border-l-amber-400/70 bg-[#161A26]') + '">' +
                     '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
-                        '<div><div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-canvas border border-line text-ink">Step 1 of 2 &middot; Mandatory</span>' + (!kycUrl ? '<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-600">Locked &middot; Link Pending</span>' : '') + '<h2 class="text-sm font-bold text-ink">External KYC Verification</h2></div><p class="text-xs text-muted mt-1">' + (kycUrl ? 'Open the external verification portal, complete your check, and save the Reference ID below.' : 'This section is locked until Admin assigns your External KYC link.') + '</p></div>' +
-                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2.5 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">Open KYC Verification &rarr;</button>' : '<span class="px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-xs text-amber-600 font-semibold shrink-0">KYC Link Pending from Admin</span>') +
+                        '<div class="space-y-1"><div class="flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-ink">Step 1 of 2 &middot; Mandatory</span>' + (!kycUrl ? '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-400/25 text-amber-300">Locked &middot; Link Pending</span>' : '') + '<h2 class="text-sm font-bold text-ink">External KYC Verification</h2></div><p class="text-xs text-muted">' + (kycUrl ? 'Open the external verification portal, complete your check, and save the Reference ID below.' : 'Locked until Admin assigns your External KYC verification link.') + '</p></div>' +
+                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2.5 rounded-full brand-grad text-xs font-semibold cursor-pointer shrink-0">Open KYC Verification &rarr;</button>' : '<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-amber-300 font-semibold shrink-0 self-start sm:self-auto">Awaiting Admin Link</span>') +
                     '</div>' +
                     '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-line ' + (!kycUrl ? 'opacity-60' : '') + '">' +
-                        '<input id="kycRefInput" type="text" ' + (!kycUrl ? 'disabled ' : '') + 'value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="' + (kycUrl ? 'Enter External KYC Reference ID / Completion Note...' : 'Locked until Admin assigns External KYC link...') + '" class="sm:col-span-8 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
-                        '<button type="button" id="markKycSubBtn" ' + (!kycUrl ? 'disabled ' : '') + 'class="sm:col-span-4 py-2 px-4 rounded-lg bg-canvas hover:bg-surface hover:border-[var(--brand)]/40 border border-line text-xs font-semibold text-ink ' + (!kycUrl ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer') + '">' + (!kycUrl ? 'Locked (Link Pending)' : (e.kycSubmitted ? 'Update External KYC ✓' : 'Save External KYC')) + '</button>' +
+                        '<input id="kycRefInput" type="text" ' + (!kycUrl ? 'disabled ' : '') + 'value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="' + (kycUrl ? 'Enter External KYC Reference ID / Completion Note...' : 'Locked until Admin assigns External KYC link...') + '" class="sm:col-span-8 bg-canvas border border-line rounded-xl px-3 py-2 text-xs outline-none" />' +
+                        '<button type="button" id="markKycSubBtn" ' + (!kycUrl ? 'disabled ' : '') + 'class="sm:col-span-4 py-2 px-4 rounded-xl bg-[#1A1E2B] hover:bg-[#23283A] border border-white/10 text-xs font-semibold text-ink ' + (!kycUrl ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer') + '">' + (!kycUrl ? 'Locked (Link Pending)' : (e.kycSubmitted ? 'Update External KYC ✓' : 'Save External KYC')) + '</button>' +
                     '</div>' +
                 '</div>' +
 
-                '<div class="e-card p-5 space-y-4">' +
-                    '<div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-canvas border border-line text-ink">Step 2 of 2 &middot; Mandatory</span><h2 class="text-sm font-bold text-ink">Manual PAN, Aadhaar &amp; Address KYC</h2></div>' +
+                '<div class="e-card p-4 sm:p-5 space-y-4">' +
+                    '<div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-ink">Step 2 of 2 &middot; Mandatory</span><h2 class="text-sm font-bold text-ink">Manual PAN, Aadhaar &amp; Address KYC</h2></div>' +
                     '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
                         [{ id: 'identity', label: 'Identity Proofs' }, { id: 'address', label: 'Addresses' }, { id: 'family', label: 'Family & Emergency' }].map(function (t) {
-                            return '<button type="button" data-ksub="' + t.id + '" class="kyc-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
+                            return '<button type="button" data-ksub="' + t.id + '" class="kyc-sub-btn px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border ' + (sub === t.id ? 'bg-[var(--brand)] text-white border-[var(--brand)]' : 'bg-[#1A1E2B] text-[#94A3B8] border-white/10 hover:bg-[#23283A] hover:text-white') + '">' + t.label + '</button>';
                         }).join('') +
                     '</div>' +
                     subHtml +
-                    '<div class="flex justify-end pt-2"><button type="button" id="saveKycBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Save Manual Details</button></div>' +
+                    '<div class="flex justify-end pt-2"><button type="button" id="saveKycBtn" class="px-5 py-2.5 rounded-full brand-grad text-xs font-semibold cursor-pointer">Save Manual Details</button></div>' +
                 '</div>' +
 
                 '<div class="e-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-canvas">' +
@@ -676,7 +733,7 @@
                 '<div class="e-card p-5 space-y-4">' +
                     '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
                         [{ id: 'academics', label: 'Academics & College NOC' }, { id: 'gap', label: 'Experience / Gap' }, { id: 'exams', label: 'University Exam Dates' }, { id: 'refs', label: '3 Mandatory References' }].map(function (t) {
-                            return '<button type="button" data-bsub="' + t.id + '" class="bgv-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
+                            return '<button type="button" data-bsub="' + t.id + '" class="bgv-sub-btn px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border ' + (sub === t.id ? 'bg-[var(--brand)] text-white border-[var(--brand)]' : 'bg-[#1A1E2B] text-[#94A3B8] border-white/10 hover:bg-[#23283A] hover:text-white') + '">' + t.label + '</button>';
                         }).join('') +
                     '</div>' +
                     subHtml +
@@ -905,7 +962,7 @@
                 '<div class="e-card p-5 space-y-4">' +
                     '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
                         [{ id: 'legal', label: '7 Legal Clauses' }, { id: 'integrity', label: 'Integrity Consent' }, { id: 'quiz', label: 'Policy Quiz (100%)' }].map(function (t) {
-                            return '<button type="button" data-csub="' + t.id + '" class="comp-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
+                            return '<button type="button" data-csub="' + t.id + '" class="comp-sub-btn px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border ' + (sub === t.id ? 'bg-[var(--brand)] text-white border-[var(--brand)]' : 'bg-[#1A1E2B] text-[#94A3B8] border-white/10 hover:bg-[#23283A] hover:text-white') + '">' + t.label + '</button>';
                         }).join('') +
                     '</div>' +
                     subHtml +
@@ -1005,7 +1062,7 @@
                 '<div class="e-card p-5 space-y-4">' +
                     '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
                         [{ id: 'hardware', label: 'Hardware & Network' }, { id: 'infosec', label: 'InfoSec & GitHub' }].map(function (t) {
-                            return '<button type="button" data-isub="' + t.id + '" class="it-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
+                            return '<button type="button" data-isub="' + t.id + '" class="it-sub-btn px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border ' + (sub === t.id ? 'bg-[var(--brand)] text-white border-[var(--brand)]' : 'bg-[#1A1E2B] text-[#94A3B8] border-white/10 hover:bg-[#23283A] hover:text-white') + '">' + t.label + '</button>';
                         }).join('') +
                     '</div>' +
                     subHtml +
@@ -1027,21 +1084,7 @@
                 next.broadband = document.getElementById('itNet').value.trim();
                 next.speedtestUrl = document.getElementById('itSpeedUrl').value.trim();
                 next.deskPhotoUrl = document.getElementById('itDeskUrl').value.trim();
-            } else if (sub === 'exams') {
-            var examList = Array.isArray(b.examDates) ? b.examDates : [];
-            subHtml =
-                '<div class="space-y-3">' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
-                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
-                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
-                    '</div>' +
-                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
-                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
-                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
-                '</div>';
-        } else {
+            } else {
                 next.githubUser = document.getElementById('itGhUser').value.trim();
                 next.sshFingerprint = document.getElementById('itSsh').value.trim();
                 next.github2fa = document.getElementById('it2fa').checked;
@@ -1322,7 +1365,7 @@
                 return;
             }
             if (res.role === 'employee' && res.employee) {
-                playUiSound('book');
+                playUiSound('login');
                 await enterWorkspace(res.employee);
             }
         } catch (err) {
@@ -1334,6 +1377,7 @@
 
     async function boot() {
         initTheme();
+        initCustomCursor();
         await loadConfig();
 
         document.getElementById('empTogglePwdBtn').addEventListener('click', function () {
