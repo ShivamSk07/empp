@@ -1657,7 +1657,7 @@
         var reviewCount = interviews.filter(function (i) { return i.status === 'under_review'; }).length;
         if (!adminSchedCid && cands.length) adminSchedCid = cands[0].cid;
 
-        var adminTitles = { candidates: 'Candidates & Access', slots: 'Interview Schedule', alerts: 'Forced PM Alerts', tickets: 'Support Inbox', content: 'Portal CMS' };
+        var adminTitles = { candidates: 'Candidates & Access', slots: 'Interview Schedule', alerts: 'Forced PM Alerts', tickets: 'Support Inbox', content: 'Portal CMS', emp: 'Employees (/emp)' };
         var adminTitleEl = document.getElementById('adminPageTitle');
         if (adminTitleEl) adminTitleEl.textContent = adminTitles[adminSubTab] || 'Admin Console';
         document.querySelectorAll('.admin-side-btn').forEach(function (btn) {
@@ -1672,13 +1672,28 @@
                         { id: 'slots', label: 'Schedule (' + interviews.length + ')' },
                         { id: 'alerts', label: 'PM Alerts (' + pmAlerts.length + ')' },
                         { id: 'tickets', label: 'Tickets (' + tickets.length + ')' },
-                        { id: 'content', label: 'CMS' }
+                        { id: 'content', label: 'CMS' },
+                        { id: 'emp', label: 'Employees (/emp)' }
                     ].map(function (t) {
                         var active = adminSubTab === t.id;
                         return '<button type="button" data-admin-tab="' + t.id + '" class="admin-subtab-btn px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer ' + (active ? 'bg-ink text-white' : 'text-muted hover:text-ink') + '">' + t.label + '</button>';
                     }).join('') +
                 '</div>' +
             '</div>';
+
+        if (adminSubTab === 'emp') {
+            container.innerHTML = navHtml + '<div id="empAdminMount" class="space-y-5"></div>';
+            container.querySelectorAll('.admin-subtab-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    adminSubTab = btn.getAttribute('data-admin-tab');
+                    renderAdminConsole();
+                });
+            });
+            if (typeof window.renderEmpAdminModule === 'function') {
+                window.renderEmpAdminModule(document.getElementById('empAdminMount'), adminToken, apiJson, showToast, escapeHtml, playUiSound);
+            }
+            return;
+        }
 
         var statsHtml =
             '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +

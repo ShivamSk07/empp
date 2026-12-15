@@ -3,6 +3,7 @@ const path = require('path');
 const express = require('express');
 const { Pool } = require('pg');
 const { SEED_CANDIDATES, SEED_SLOTS } = require('./seedData');
+const { initEmpDb, registerEmpRoutes } = require('./empRoutes');
 
 // Lightweight .env loader
 try {
@@ -39,6 +40,10 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.get(['/hiring', '/hiring/'], (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'hiring', 'index.html'));
+});
+
+app.get(['/emp', '/emp/'], (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'emp', 'index.html'));
 });
 
 app.get('/', (req, res) => {
@@ -373,6 +378,8 @@ async function initDb() {
         }
         console.log('Seeded initial Round 2 slots into Neon DB.');
     }
+
+    await initEmpDb(pool);
 }
 
 function requireAdmin(req, res, next) {
@@ -382,6 +389,8 @@ function requireAdmin(req, res, next) {
     }
     next();
 }
+
+registerEmpRoutes(app, pool, requireAdmin, { ADMIN_ID, ADMIN_PASS, ADMIN_TOKEN });
 
 app.get('/api/health', async (req, res) => {
     try {

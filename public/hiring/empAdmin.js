@@ -1,0 +1,388 @@
+(function () {
+    'use strict';
+
+    var empAdminOverview = null;
+    var empAdminSub = 'list';
+
+    window.renderEmpAdminModule = async function (container, adminToken, apiJson, showToast, escapeHtml, playSound) {
+        try {
+            empAdminOverview = await apiJson('/api/admin/emp/overview', { headers: { 'x-admin-token': adminToken } });
+        } catch (err) {
+            container.innerHTML = '<div class="e-card p-6 text-xs text-red-600">Failed to load /emp overview: ' + escapeHtml(err.message) + '</div>';
+            return;
+        }
+
+        var emps = empAdminOverview.employees || [];
+        var alerts = empAdminOverview.empAlerts || [];
+        var tickets = empAdminOverview.empTickets || [];
+        var logs = empAdminOverview.activityLogs || [];
+        var cfg = empAdminOverview.empConfig || {};
+        var stageDefs = empAdminOverview.stageDefs || [];
+
+        var subNav =
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex flex-wrap gap-1.5 bg-surface border border-line rounded-xl p-1">' +
+                    [
+                        { id: 'list', label: 'Employees (' + emps.length + ')' },
+                        { id: 'alerts', label: 'HR/PM Alerts (' + alerts.length + ')' },
+                        { id: 'tickets', label: 'Emp Inbox (' + tickets.length + ')' },
+                        { id: 'logs', label: 'Activity Log (' + logs.length + ')' },
+                        { id: 'cms', label: '/emp CMS' }
+                    ].map(function (t) {
+                        var active = empAdminSub === t.id;
+                        return '<button type="button" data-eadm-sub="' + t.id + '" class="eadm-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (active ? 'bg-ink text-white' : 'text-muted hover:text-ink') + '">' + t.label + '</button>';
+                    }).join('') +
+                '</div>' +
+            '</div>';
+
+        var body = '';
+        if (empAdminSub === 'list') {
+            var addHtml =
+                '<details class="e-card p-4">' +
+                    '<summary class="text-xs font-semibold text-ink cursor-pointer">+ Add New Pre-Joining Employee (/emp)</summary>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-3 pt-3 border-t border-line">' +
+                        '<input id="newEmpId" type="text" placeholder="EMP ID (e.g. EMP122602)" class="bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newEmpPass" type="text" placeholder="Password" class="bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newEmpName" type="text" placeholder="Full Name" class="bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newEmpSrcCid" type="text" placeholder="Fetch from /hiring CID (optional)" class="bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newEmpRole" type="text" value="Web Developer Intern" placeholder="Role" class="bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newEmpMgr" type="text" placeholder="Reporting Manager" class="bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<input id="newEmpJoin" type="date" value="2026-12-22" class="bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '<button type="button" id="eadmCreateBtn" class="py-1.5 px-4 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Create Employee</button>' +
+                    '</div>' +
+                '</details>';
+
+            var empCards = emps.map(function (e) {
+                var stMap = e.stageStatuses || {};
+                var prov = e.itProvisioning || {};
+                var orient = e.orientationData || {};
+                var def = e.deferralRequest || {};
+                var off = e.offerData || {};
+                var tasks = Array.isArray(e.tasksData) ? e.tasksData : [];
+                var doneCount = stageDefs.filter(function (sd) {
+                    var s = (stMap[sd.key] && stMap[sd.key].status) || 'pending';
+                    return s === 'verified' || s === 'skipped';
+                }).length;
+
+                var stagesHtml = stageDefs.map(function (sd) {
+                    var cur = stMap[sd.key] || { status: 'pending', locked: false, adminNote: '' };
+                    return '<div class="p-2.5 rounded-lg bg-canvas border border-line space-y-1.5">' +
+                        '<div class="flex items-center justify-between gap-1"><span class="text-[10px] font-bold text-ink">' + sd.num + '. ' + escapeHtml(sd.title) + '</span>' +
+                        '<button type="button" data-nudge-emp="' + escapeHtml(e.empId) + '" data-nudge-stage="' + sd.key + '" data-nudge-title="Action Needed: ' + escapeHtml(sd.title) + '" class="eadm-nudge-btn px-1.5 py-0.5 rounded bg-surface border border-line text-[9px] font-semibold text-ink cursor-pointer">Nudge</button></div>' +
+                        '<div class="flex items-center gap-1.5">' +
+                            '<select data-emp-id="' + escapeHtml(e.empId) + '" data-st-key="' + sd.key + '" class="eadm-stage-sel flex-1 bg-surface border border-line rounded px-1.5 py-1 text-[10px]">' +
+                                ['pending', 'submitted', 'verified', 'rejected', 'skipped'].map(function (o) {
+                                    return '<option value="' + o + '"' + (cur.status === o ? ' selected' : '') + '>' + o + '</option>';
+                                }).join('') +
+                            '</select>' +
+                            '<label class="inline-flex items-center gap-1 text-[10px] text-muted"><input type="checkbox" data-emp-id="' + escapeHtml(e.empId) + '" data-lk-key="' + sd.key + '" class="eadm-stage-lock"' + (cur.locked ? ' checked' : '') + ' />Lock</label>' +
+                        '</div>' +
+                    '</div>';
+                }).join('');
+
+                return '<div class="e-card p-5 space-y-4">' +
+                    '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                        '<div><h3 class="text-sm font-bold text-ink">' + escapeHtml(e.fullName) + ' (' + escapeHtml(e.empId) + ')</h3><p class="text-xs text-muted">' + escapeHtml(e.role) + ' &middot; Stages: ' + doneCount + '/12 &middot; KYC Submitted: ' + (e.kycSubmitted ? 'Yes' : 'No') + (e.kycRefNote ? ' (' + escapeHtml(e.kycRefNote) + ')' : '') + '</p></div>' +
+                        '<div class="flex items-center gap-2">' +
+                            '<button type="button" data-preview-emp="' + escapeHtml(e.empId) + '" class="eadm-preview-btn px-2.5 py-1 rounded-lg bg-canvas border border-line text-xs font-medium text-ink cursor-pointer">Preview /emp</button>' +
+                            '<button type="button" data-del-emp="' + escapeHtml(e.empId) + '" class="eadm-del-btn px-2.5 py-1 rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 text-xs font-medium cursor-pointer">Delete</button>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 p-3 rounded-xl bg-canvas border border-line">' +
+                        '<div><label class="block text-[10px] text-muted mb-1">EMP ID</label><input id="eId-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.empId) + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs font-mono" /></div>' +
+                        '<div><label class="block text-[10px] text-muted mb-1">Password</label><input id="ePass-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.password || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs font-mono" /></div>' +
+                        '<div><label class="block text-[10px] text-muted mb-1">Full Name</label><input id="eName-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.fullName) + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                        '<div><label class="block text-[10px] text-muted mb-1">Role</label><input id="eRole-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.role) + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                        '<div><label class="block text-[10px] text-muted mb-1">Manager</label><input id="eMgr-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.reportingManager || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                        '<div><label class="block text-[10px] text-muted mb-1">Joining Date</label><input id="eJoin-' + escapeHtml(e.empId) + '" type="date" value="' + escapeHtml(e.joiningDate || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                        '<div class="col-span-2 sm:col-span-3"><label class="block text-[10px] text-muted mb-1">External KYC Link (Ditto)</label><input id="eKycLink-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(e.kycLink || '') + '" placeholder="https://..." class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                        '<div class="col-span-2"><label class="block text-[10px] text-muted mb-1">Compensation / Stipend</label><input id="eComp-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.compensation || '') + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-xs" /></div>' +
+                        '<div class="flex items-end pb-1"><label class="inline-flex items-center gap-1.5 text-[11px] text-ink cursor-pointer"><input id="eSeq-' + escapeHtml(e.empId) + '" type="checkbox"' + (e.sequentialLock ? ' checked' : '') + ' /><span>Sequential Lock</span></label></div>' +
+                    '</div>' +
+
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">' + stagesHtml + '</div>' +
+
+                    '<details class="rounded-xl bg-canvas border border-line p-3">' +
+                        '<summary class="text-xs font-semibold text-ink cursor-pointer">IT Provisioning, Tasks, Orientation, Deferral &amp; Final Offer</summary>' +
+                        '<div class="space-y-3 mt-3 pt-3 border-t border-line">' +
+                            '<div class="grid grid-cols-2 sm:grid-cols-5 gap-2">' +
+                                ['officialEmail', 'githubOrg', 'projectRepo', 'erpTool', 'digitalId'].map(function (pk) {
+                                    return '<div><label class="block text-[10px] text-muted mb-1">' + pk + '</label><select id="eProv-' + pk + '-' + escapeHtml(e.empId) + '" class="w-full bg-surface border border-line rounded px-2 py-1 text-[11px]"><option value="pending"' + (prov[pk] !== 'provisioned' ? ' selected' : '') + '>pending</option><option value="provisioned"' + (prov[pk] === 'provisioned' ? ' selected' : '') + '>provisioned</option></select></div>';
+                                }).join('') +
+                            '</div>' +
+                            '<div class="space-y-2">' +
+                                '<div class="text-[11px] font-semibold text-ink">Pre-Joining Tasks Review</div>' +
+                                tasks.map(function (tk, ti) {
+                                    return '<div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded bg-surface border border-line text-xs">' +
+                                        '<div class="min-w-0 flex-1"><div class="font-medium truncate">' + escapeHtml(tk.title) + '</div><div class="text-[10px] text-muted truncate">' + escapeHtml(tk.proofUrl || 'No URL') + ' · ' + escapeHtml(tk.note || '') + '</div></div>' +
+                                        '<select data-emp-id="' + escapeHtml(e.empId) + '" data-tk-idx="' + ti + '" class="eadm-tk-sel bg-canvas border border-line rounded px-2 py-1 text-[11px]">' +
+                                            ['pending', 'submitted', 'approved', 'revision_needed'].map(function (o) { return '<option value="' + o + '"' + (tk.status === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') +
+                                        '</select>' +
+                                    '</div>';
+                                }).join('') +
+                            '</div>' +
+                            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2.5 rounded bg-surface border border-line">' +
+                                '<div><label class="block text-[10px] text-muted mb-1">Orientation Status (' + escapeHtml(orient.scheduledDate || 'none') + ' ' + escapeHtml(orient.scheduledTime || '') + ')</label><select id="eOrientSt-' + escapeHtml(e.empId) + '" class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs">' +
+                                    ['none', 'under_review', 'confirmed', 'reschedule_requested', 'cancelled'].map(function (o) { return '<option value="' + o + '"' + (orient.status === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') +
+                                '</select></div>' +
+                                '<div class="sm:col-span-2"><label class="block text-[10px] text-muted mb-1">Orientation Google Meet Link</label><input id="eOrientMeet-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(orient.meetingLink || '') + '" placeholder="https://meet.google.com/..." class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs" /></div>' +
+                            '</div>' +
+                            (def.status && def.status !== 'none'
+                                ? '<div class="p-2.5 rounded bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+                                      '<div><strong>Joining Date Request:</strong> ' + escapeHtml(def.requestedDate) + ' — ' + escapeHtml(def.reason) + '</div>' +
+                                      '<select id="eDefSt-' + escapeHtml(e.empId) + '" class="bg-surface border border-line rounded px-2 py-1 text-xs"><option value="pending"' + (def.status === 'pending' ? ' selected' : '') + '>pending</option><option value="approved"' + (def.status === 'approved' ? ' selected' : '') + '>approved</option><option value="rejected"' + (def.status === 'rejected' ? ' selected' : '') + '>rejected</option></select>' +
+                                  '</div>'
+                                : '') +
+                            '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded bg-surface border border-line">' +
+                                '<label class="sm:col-span-3 inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer"><input id="eOffIss-' + escapeHtml(e.empId) + '" type="checkbox"' + (off.issued ? ' checked' : '') + ' /><span>Issue Final Offer</span></label>' +
+                                '<input id="eOffUrl-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(off.offerLetterUrl || '') + '" placeholder="Offer Letter PDF/Doc URL..." class="sm:col-span-9 bg-canvas border border-line rounded px-2.5 py-1 text-xs" />' +
+                            '</div>' +
+                        '</div>' +
+                    '</details>' +
+
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                        '<input id="eRem-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(e.adminRemarks || '') + '" placeholder="HR / Manager Remarks..." class="sm:col-span-9 bg-canvas border border-line rounded-lg px-3 py-1.5 text-xs outline-none" />' +
+                        '<button type="button" data-save-emp="' + escapeHtml(e.empId) + '" class="eadm-save-btn sm:col-span-3 py-1.5 px-4 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Save Employee</button>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+
+            body = addHtml + empCards;
+        } else if (empAdminSub === 'alerts') {
+            body =
+                '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
+                    '<div class="lg:col-span-5 e-card p-4 space-y-3 h-fit">' +
+                        '<div class="text-sm font-semibold text-ink">Send Forced Manager / HR Alert</div>' +
+                        '<select id="eaTarget" class="w-full bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs"><option value="">All Employees</option>' + emps.map(function (e) { return '<option value="' + escapeHtml(e.empId) + '">' + escapeHtml(e.fullName) + ' (' + escapeHtml(e.empId) + ')</option>'; }).join('') + '</select>' +
+                        '<input id="eaSender" type="text" value="Reporting Manager" placeholder="Sender Name" class="w-full bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs" />' +
+                        '<input id="eaTitle" type="text" placeholder="Alert Title" class="w-full bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs" />' +
+                        '<textarea id="eaMsg" rows="3" placeholder="Mandatory message..." class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs"></textarea>' +
+                        '<button type="button" id="eaSendBtn" class="w-full py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Send Forced Alert</button>' +
+                    '</div>' +
+                    '<div class="lg:col-span-7 space-y-3">' +
+                        (alerts.length ? alerts.map(function (a) {
+                            return '<div class="e-card p-4 space-y-2"><div class="flex justify-between items-center"><span class="text-xs font-semibold text-ink">' + escapeHtml(a.title) + ' (' + escapeHtml(a.targetEmpId || 'All') + ')</span><button type="button" data-del-ea="' + a.id + '" class="eadm-del-alert text-xs text-red-600 cursor-pointer">Delete</button></div><p class="text-xs text-muted">' + escapeHtml(a.message) + '</p>' +
+                                (a.responses && a.responses.length ? a.responses.map(function (r) { return '<div class="p-2 rounded bg-canvas border border-line text-xs"><strong>' + escapeHtml(r.employeeName) + ':</strong> ' + escapeHtml(r.answer) + '</div>'; }).join('') : '<div class="text-[11px] text-amber-600">Awaiting response</div>') +
+                            '</div>';
+                        }).join('') : '<div class="e-card p-6 text-center text-xs text-muted">No alerts sent.</div>') +
+                    '</div>' +
+                '</div>';
+        } else if (empAdminSub === 'tickets') {
+            body =
+                '<div class="space-y-3">' +
+                    (tickets.length ? tickets.map(function (t) {
+                        var msgs = Array.isArray(t.messages) ? t.messages : [];
+                        return '<div class="e-card p-4 space-y-2.5"><div class="flex justify-between items-center"><span class="text-xs font-semibold">' + escapeHtml(t.employeeName) + ' (' + escapeHtml(t.empId) + ') &middot; ' + escapeHtml(t.subject) + '</span><select id="etAdmSt-' + t.id + '" class="bg-canvas border border-line rounded px-2 py-0.5 text-[11px]"><option value="open"' + (t.status === 'open' ? ' selected' : '') + '>open</option><option value="in_progress"' + (t.status === 'in_progress' ? ' selected' : '') + '>in_progress</option><option value="resolved"' + (t.status === 'resolved' ? ' selected' : '') + '>resolved</option></select></div><p class="text-xs text-muted">' + escapeHtml(t.message) + '</p>' +
+                            msgs.map(function (m) { return '<div class="p-2 rounded bg-canvas border border-line text-xs"><strong>' + escapeHtml(m.senderName) + ':</strong> ' + escapeHtml(m.message) + '</div>'; }).join('') +
+                            '<div class="flex gap-2"><input id="etAdmRep-' + t.id + '" type="text" placeholder="Reply..." class="flex-1 bg-canvas border border-line rounded-lg px-3 py-1.5 text-xs" /><button type="button" data-eadm-tid="' + t.id + '" class="eadm-rep-btn px-3.5 py-1.5 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Send</button></div></div>';
+                    }).join('') : '<div class="e-card p-6 text-center text-xs text-muted">No employee tickets.</div>') +
+                '</div>';
+        } else if (empAdminSub === 'logs') {
+            body =
+                '<div class="e-card divide-y divide-line overflow-hidden">' +
+                    (logs.length ? logs.map(function (l) {
+                        var dt = l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+                        return '<div class="p-3 flex items-center justify-between gap-3 text-xs"><div><span class="font-semibold text-ink">' + escapeHtml(l.actorName) + '</span> <span class="text-muted">(' + escapeHtml(l.empId || 'System') + ')</span> &middot; <strong>' + escapeHtml(l.action) + '</strong>' + (l.detail ? ' — <span class="text-muted">' + escapeHtml(l.detail) + '</span>' : '') + '</div><span class="text-[10px] text-muted shrink-0 tabular-nums">' + escapeHtml(dt) + '</span></div>';
+                    }).join('') : '<div class="p-6 text-center text-xs text-muted">No activity logs yet.</div>') +
+                '</div>';
+        } else {
+            body =
+                '<div class="e-card p-5 space-y-4 max-w-3xl">' +
+                    '<div class="text-sm font-bold text-ink">/emp Portal Branding &amp; Legal Clauses CMS</div>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                        '<div><label class="block text-[11px] text-muted mb-1">Brand Name</label><input id="ecmsBrand" type="text" value="' + escapeHtml(cfg.brandName || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-1.5 text-xs" /></div>' +
+                        '<div><label class="block text-[11px] text-muted mb-1">Portal Title</label><input id="ecmsTitle" type="text" value="' + escapeHtml(cfg.portalTitle || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-1.5 text-xs" /></div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[11px] text-muted mb-1">Live Announcement Banner</label><input id="ecmsBanner" type="text" value="' + escapeHtml(cfg.announcementBanner || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-1.5 text-xs" /></div>' +
+                    '</div>' +
+                    '<button type="button" id="ecmsSaveBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Save /emp CMS</button>' +
+                '</div>';
+        }
+
+        container.innerHTML = subNav + body;
+
+        container.querySelectorAll('.eadm-sub-btn').forEach(function (b) {
+            b.addEventListener('click', function () { empAdminSub = b.getAttribute('data-eadm-sub'); window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound); });
+        });
+
+        var createBtn = document.getElementById('eadmCreateBtn');
+        if (createBtn) {
+            createBtn.addEventListener('click', async function () {
+                var payload = {
+                    empId: document.getElementById('newEmpId').value.trim(),
+                    password: document.getElementById('newEmpPass').value.trim(),
+                    fullName: document.getElementById('newEmpName').value.trim(),
+                    sourceCid: document.getElementById('newEmpSrcCid').value.trim(),
+                    role: document.getElementById('newEmpRole').value.trim(),
+                    reportingManager: document.getElementById('newEmpMgr').value.trim(),
+                    joiningDate: document.getElementById('newEmpJoin').value
+                };
+                if (!payload.empId || !payload.password || !payload.fullName) return showToast('Fill EMP ID, Password, and Name.');
+                await apiJson('/api/admin/emp/employees', { method: 'POST', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
+                if (playSound) playSound('save');
+                showToast('Employee created.');
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        }
+
+        container.querySelectorAll('.eadm-preview-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var id = b.getAttribute('data-preview-emp');
+                try { localStorage.setItem('vforever_emp_session_v1', JSON.stringify({ empId: id })); } catch (e) {}
+                window.open('/emp', '_blank', 'noopener');
+            });
+        });
+
+        container.querySelectorAll('.eadm-del-btn').forEach(function (b) {
+            b.addEventListener('click', async function () {
+                var id = b.getAttribute('data-del-emp');
+                if (!window.confirm('Delete employee ' + id + '?')) return;
+                await apiJson('/api/admin/emp/employees/' + encodeURIComponent(id), { method: 'DELETE', headers: { 'x-admin-token': adminToken } });
+                showToast('Deleted.');
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        });
+
+        container.querySelectorAll('.eadm-nudge-btn').forEach(function (b) {
+            b.addEventListener('click', async function () {
+                var id = b.getAttribute('data-nudge-emp');
+                var sk = b.getAttribute('data-nudge-stage');
+                var title = b.getAttribute('data-nudge-title');
+                await apiJson('/api/admin/emp/nudge', {
+                    method: 'POST',
+                    headers: { 'x-admin-token': adminToken },
+                    body: JSON.stringify({ targetEmpId: id, senderName: 'People Operations', title: title, message: 'Please complete this pending pre-joining stage immediately and submit for verification.', stageKey: sk })
+                });
+                if (playSound) playSound('send');
+                showToast('Nudge sent to ' + id);
+            });
+        });
+
+        container.querySelectorAll('.eadm-save-btn').forEach(function (b) {
+            b.addEventListener('click', async function () {
+                var id = b.getAttribute('data-save-emp');
+                var empObj = emps.find(function (x) { return x.empId === id; }) || {};
+                var nextStages = Object.assign({}, empObj.stageStatuses || {});
+                container.querySelectorAll('.eadm-stage-sel[data-emp-id="' + id + '"]').forEach(function (sel) {
+                    var k = sel.getAttribute('data-st-key');
+                    nextStages[k] = Object.assign({}, nextStages[k] || {}, { status: sel.value });
+                });
+                container.querySelectorAll('.eadm-stage-lock[data-emp-id="' + id + '"]').forEach(function (chk) {
+                    var k = chk.getAttribute('data-lk-key');
+                    nextStages[k] = Object.assign({}, nextStages[k] || {}, { locked: chk.checked });
+                });
+
+                var nextProv = {};
+                ['officialEmail', 'githubOrg', 'projectRepo', 'erpTool', 'digitalId'].forEach(function (pk) {
+                    var el = document.getElementById('eProv-' + pk + '-' + id);
+                    if (el) nextProv[pk] = el.value;
+                });
+
+                var nextTasks = (empObj.tasksData || []).map(function (t, ti) {
+                    var sel = container.querySelector('.eadm-tk-sel[data-emp-id="' + id + '"][data-tk-idx="' + ti + '"]');
+                    return sel ? Object.assign({}, t, { status: sel.value }) : t;
+                });
+
+                var nextOrient = Object.assign({}, empObj.orientationData || {}, {
+                    status: document.getElementById('eOrientSt-' + id).value,
+                    meetingLink: document.getElementById('eOrientMeet-' + id).value.trim()
+                });
+
+                var defEl = document.getElementById('eDefSt-' + id);
+                var nextDef = empObj.deferralRequest || {};
+                var joinDateVal = document.getElementById('eJoin-' + id).value;
+                if (defEl) {
+                    nextDef = Object.assign({}, nextDef, { status: defEl.value });
+                    if (defEl.value === 'approved' && nextDef.requestedDate) joinDateVal = nextDef.requestedDate;
+                }
+
+                var nextOffer = Object.assign({}, empObj.offerData || {}, {
+                    issued: document.getElementById('eOffIss-' + id).checked,
+                    offerLetterUrl: document.getElementById('eOffUrl-' + id).value.trim()
+                });
+
+                var payload = {
+                    newEmpId: document.getElementById('eId-' + id).value.trim(),
+                    password: document.getElementById('ePass-' + id).value.trim(),
+                    fullName: document.getElementById('eName-' + id).value.trim(),
+                    role: document.getElementById('eRole-' + id).value.trim(),
+                    reportingManager: document.getElementById('eMgr-' + id).value.trim(),
+                    joiningDate: joinDateVal,
+                    kycLink: document.getElementById('eKycLink-' + id).value.trim(),
+                    compensation: document.getElementById('eComp-' + id).value.trim(),
+                    sequentialLock: document.getElementById('eSeq-' + id).checked,
+                    stageStatuses: nextStages,
+                    itProvisioning: nextProv,
+                    tasksData: nextTasks,
+                    orientationData: nextOrient,
+                    deferralRequest: nextDef,
+                    offerData: nextOffer,
+                    adminRemarks: document.getElementById('eRem-' + id).value.trim(),
+                    adminAction: 'Updated Employee ' + id
+                };
+                await apiJson('/api/admin/emp/employees/' + encodeURIComponent(id), { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
+                if (playSound) playSound('save');
+                showToast('Saved ' + payload.newEmpId);
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        });
+
+        var eaSend = document.getElementById('eaSendBtn');
+        if (eaSend) {
+            eaSend.addEventListener('click', async function () {
+                await apiJson('/api/admin/emp/nudge', {
+                    method: 'POST',
+                    headers: { 'x-admin-token': adminToken },
+                    body: JSON.stringify({
+                        targetEmpId: document.getElementById('eaTarget').value || null,
+                        senderName: document.getElementById('eaSender').value.trim(),
+                        title: document.getElementById('eaTitle').value.trim(),
+                        message: document.getElementById('eaMsg').value.trim()
+                    })
+                });
+                if (playSound) playSound('send');
+                showToast('Alert sent.');
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        }
+
+        container.querySelectorAll('.eadm-del-alert').forEach(function (b) {
+            b.addEventListener('click', async function () {
+                await apiJson('/api/admin/emp/alerts/' + b.getAttribute('data-del-ea'), { method: 'DELETE', headers: { 'x-admin-token': adminToken } });
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        });
+
+        container.querySelectorAll('.eadm-rep-btn').forEach(function (b) {
+            b.addEventListener('click', async function () {
+                var tid = b.getAttribute('data-eadm-tid');
+                await apiJson('/api/admin/emp/tickets/' + tid, {
+                    method: 'PUT',
+                    headers: { 'x-admin-token': adminToken },
+                    body: JSON.stringify({ status: document.getElementById('etAdmSt-' + tid).value, adminReply: document.getElementById('etAdmRep-' + tid).value.trim() })
+                });
+                if (playSound) playSound('send');
+                showToast('Reply sent.');
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        });
+
+        var ecmsSave = document.getElementById('ecmsSaveBtn');
+        if (ecmsSave) {
+            ecmsSave.addEventListener('click', async function () {
+                await apiJson('/api/admin/emp/config', {
+                    method: 'PUT',
+                    headers: { 'x-admin-token': adminToken },
+                    body: JSON.stringify({
+                        brandName: document.getElementById('ecmsBrand').value.trim(),
+                        portalTitle: document.getElementById('ecmsTitle').value.trim(),
+                        announcementBanner: document.getElementById('ecmsBanner').value.trim()
+                    })
+                });
+                if (playSound) playSound('save');
+                showToast('/emp CMS updated.');
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        }
+    };
+})();

@@ -1,0 +1,1233 @@
+(function () {
+    'use strict';
+
+    var SESSION_KEY = 'vforever_emp_session_v1';
+    var ADMIN_SESSION_KEY = 'vforever_portal_session_v9';
+    var activeEmpId = null;
+    var empData = null;
+    var empAlerts = [];
+    var empTickets = [];
+    var empLogs = [];
+    var empConfig = { brandName: 'Vforever', portalTitle: 'People & Pre-Joining', announcementBanner: '', clauses: [], quiz: [] };
+    var stageDefs = [];
+    var activeTab = 'overview';
+    var subTabs = { kyc: 'identity', bgv: 'academics', compliance: 'legal', it: 'hardware' };
+    var orientDate = '2026-12-20';
+    var orientTime = '11:00 AM';
+    var calState = { year: 2026, month: 11 };
+    var quizAnswers = {};
+    var lastSyncSig = '';
+    var syncTimer = null;
+    var toastTimer = null;
+    var _audioCtx = null;
+
+    function playUiSound(type) {
+        try {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!_audioCtx) _audioCtx = new Ctx();
+            if (_audioCtx.state === 'suspended') _audioCtx.resume();
+            var now = _audioCtx.currentTime;
+            var playTone = function (freq, start, dur, vol, wave) {
+                var osc = _audioCtx.createOscillator();
+                var gain = _audioCtx.createGain();
+                osc.type = wave || 'sine';
+                osc.frequency.setValueAtTime(freq, now + start);
+                gain.gain.setValueAtTime(0.001, now + start);
+                gain.gain.exponentialRampToValueAtTime(vol || 0.07, now + start + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+                osc.connect(gain);
+                gain.connect(_audioCtx.destination);
+                osc.start(now + start);
+                osc.stop(now + start + dur + 0.02);
+            };
+            if (type === 'send') { playTone(587.33, 0, 0.1, 0.06, 'sine'); playTone(880, 0.07, 0.15, 0.07, 'sine'); }
+            else if (type === 'book') { playTone(523.25, 0, 0.11, 0.06, 'triangle'); playTone(659.25, 0.08, 0.11, 0.06, 'triangle'); playTone(783.99, 0.16, 0.2, 0.07, 'triangle'); }
+            else if (type === 'error') { playTone(220, 0, 0.14, 0.05, 'sawtooth'); playTone(185, 0.1, 0.16, 0.05, 'sawtooth'); }
+            else { playTone(660, 0, 0.08, 0.05, 'sine'); }
+        } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function normalizeUrl(url) {
+        var u = String(url || '').trim();
+        if (!u) return '';
+        if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+        return u;
+    }
+
+    function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+    function showToast(msg) {
+        var c = document.getElementById('toastContainer');
+        var t = document.getElementById('toastText');
+        if (!c || !t) return;
+        t.textContent = msg;
+        c.classList.remove('toast-hidden');
+        c.classList.add('toast-visible');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+            c.classList.remove('toast-visible');
+            c.classList.add('toast-hidden');
+        }, 2800);
+    }
+
+    async function apiJson(url, opts) {
+        var res = await fetch(url, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts || {}));
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+            var err = new Error(data.message || data.error || 'Request failed');
+            err.status = res.status;
+            throw err;
+        }
+        return data;
+    }
+
+    function updateThemeButtons() {
+        var isDark = document.documentElement.classList.contains('dark');
+        document.querySelectorAll('.theme-toggle-btn').forEach(function (btn) {
+            var ic = btn.querySelector('.theme-icon');
+            var lb = btn.querySelector('.theme-label');
+            if (ic) ic.textContent = isDark ? '☀' : '☾';
+            if (lb) lb.textContent = isDark ? 'Light' : 'Dark';
+        });
+    }
+
+    function initTheme() {
+        updateThemeButtons();
+        document.querySelectorAll('.theme-toggle-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var isDark = document.documentElement.classList.toggle('dark');
+                try { localStorage.setItem('vf_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+                updateThemeButtons();
+            });
+        });
+    }
+
+    function getStageBadgeClass(st) {
+        if (st === 'verified' || st === 'approved' || st === 'provisioned' || st === 'confirmed' || st === 'rescheduled' || st === 'skipped') {
+            return 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30';
+        }
+        if (st === 'submitted' || st === 'under_review' || st === 'in_progress' || st === 'open') {
+            return 'bg-amber-500/10 text-amber-600 border-amber-500/30';
+        }
+        if (st === 'rejected' || st === 'revision_needed' || st === 'reschedule_requested' || st === 'cancelled') {
+            return 'bg-red-500/10 text-red-600 border-red-500/30';
+        }
+        return 'bg-canvas text-muted border-line';
+    }
+
+    function computeComplianceStats(emp) {
+        var st = emp.stageStatuses || {};
+        var total = stageDefs.length || 12;
+        var done = 0;
+        var firstPending = null;
+        stageDefs.forEach(function (sd) {
+            var cur = (st[sd.key] && st[sd.key].status) || 'pending';
+            if (cur === 'verified' || cur === 'skipped') done++;
+            else if (!firstPending) firstPending = sd;
+        });
+        return {
+            done: done,
+            total: total,
+            pct: Math.round((done / total) * 100),
+            pendingCount: total - done,
+            firstPending: firstPending,
+            day1Cleared: done === total && emp.offerData && emp.offerData.accepted
+        };
+    }
+
+    function getStageAccess(emp, stageKey) {
+        var stMap = emp.stageStatuses || {};
+        var cur = stMap[stageKey] || { status: 'pending', locked: false, skipped: false };
+        if (cur.locked) return { allowed: false, reason: 'Locked by Administrator.' };
+        if (stageKey === 's12_offer') {
+            var prereqDone = stageDefs.slice(0, 11).every(function (sd) {
+                var s = (stMap[sd.key] && stMap[sd.key].status) || 'pending';
+                return s === 'verified' || s === 'skipped';
+            });
+            if (!prereqDone && emp.sequentialLock !== false) {
+                return { allowed: false, reason: 'Complete Stages 01–11 to unlock Final Offer.' };
+            }
+            return { allowed: true, reason: '' };
+        }
+        if (emp.sequentialLock === false) return { allowed: true, reason: '' };
+        var idx = stageDefs.findIndex(function (s) { return s.key === stageKey; });
+        if (idx <= 0) return { allowed: true, reason: '' };
+        for (var i = 0; i < idx; i++) {
+            var prev = stMap[stageDefs[i].key] || {};
+            if (prev.status !== 'verified' && prev.status !== 'skipped') {
+                return { allowed: false, reason: 'Complete & verify Stage ' + stageDefs[i].num + ' (' + stageDefs[i].title + ') first.' };
+            }
+        }
+        return { allowed: true, reason: '' };
+    }
+
+    async function loadConfig() {
+        try {
+            var res = await apiJson('/api/emp/config');
+            if (res && res.config) empConfig = res.config;
+            if (res && Array.isArray(res.stageDefs)) stageDefs = res.stageDefs;
+            applyBranding();
+        } catch (e) {}
+    }
+
+    function applyBranding() {
+        var setTxt = function (id, v) { var el = document.getElementById(id); if (el && v) el.textContent = v; };
+        setTxt('empLoginBrand', empConfig.brandName);
+        setTxt('empAppBrand', empConfig.brandName);
+        setTxt('empAppBadge', empConfig.portalTitle);
+        var bar = document.getElementById('empAnnouncementBar');
+        if (bar) {
+            if (empConfig.announcementBanner && empConfig.announcementBanner.trim()) {
+                bar.textContent = empConfig.announcementBanner.trim();
+                bar.classList.remove('hidden');
+            } else {
+                bar.textContent = '';
+                bar.classList.add('hidden');
+            }
+        }
+    }
+
+    async function refreshMe(silent) {
+        if (!activeEmpId) return;
+        try {
+            var [meRes, cfgRes] = await Promise.all([
+                apiJson('/api/emp/me/' + encodeURIComponent(activeEmpId)),
+                apiJson('/api/emp/config')
+            ]);
+            if (cfgRes && cfgRes.config) { empConfig = cfgRes.config; applyBranding(); }
+            if (cfgRes && Array.isArray(cfgRes.stageDefs)) stageDefs = cfgRes.stageDefs;
+            if (meRes && meRes.employee) {
+                var newSig = JSON.stringify({
+                    u: meRes.employee.lastUpdated,
+                    a: (meRes.alerts || []).length,
+                    t: (meRes.tickets || []).map(function (x) { return x.updatedAt + ':' + (x.messages || []).length; }).join(',')
+                });
+                var changed = lastSyncSig && lastSyncSig !== newSig;
+                lastSyncSig = newSig;
+                empData = meRes.employee;
+                empAlerts = meRes.alerts || [];
+                empTickets = meRes.tickets || [];
+                empLogs = meRes.logs || [];
+                var hdr = document.getElementById('empHeaderName');
+                if (hdr) hdr.textContent = empData.fullName + ' · ' + empData.empId;
+                showNextForcedAlert();
+                if (changed && silent) {
+                    var activeEl = document.activeElement;
+                    var isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
+                    if (!isTyping) renderActiveTab();
+                    playUiSound('send');
+                    showToast('Synced latest updates.');
+                }
+            }
+        } catch (e) {}
+    }
+
+    function showNextForcedAlert() {
+        var modal = document.getElementById('empForcedModal');
+        if (!modal) return;
+        if (!empAlerts.length) { modal.style.display = 'none'; return; }
+        var a = empAlerts[0];
+        document.getElementById('empForcedSender').textContent = 'Message from ' + (a.senderName || 'Reporting Manager');
+        document.getElementById('empForcedTitle').textContent = a.title || 'Action Required';
+        document.getElementById('empForcedMessage').textContent = a.message || '';
+        document.getElementById('empForcedAnswer').value = '';
+        modal.style.display = 'flex';
+    }
+
+    async function saveEmployee(payload, toastMsg) {
+        if (!activeEmpId) return;
+        try {
+            var res = await apiJson('/api/emp/me/' + encodeURIComponent(activeEmpId), {
+                method: 'PUT',
+                body: JSON.stringify(payload)
+            });
+            if (res && res.employee) empData = res.employee;
+            await refreshMe(false);
+            renderActiveTab();
+            playUiSound('save');
+            if (toastMsg) showToast(toastMsg);
+        } catch (err) {
+            playUiSound('error');
+            showToast(err.message || 'Save failed.');
+        }
+    }
+
+    function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.emp-nav-btn').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-etab') === tab);
+        });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        renderActiveTab();
+    }
+
+    function renderLockedGate(stageNum, stageTitle, reason) {
+        return '<div class="e-card p-8 text-center space-y-3 anim-enter max-w-lg mx-auto my-6">' +
+            '<div class="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Stage ' + escapeHtml(stageNum) + ' Locked</div>' +
+            '<h2 class="text-base font-bold text-ink">' + escapeHtml(stageTitle) + '</h2>' +
+            '<p class="text-xs text-muted leading-relaxed">' + escapeHtml(reason) + '</p>' +
+            '<button type="button" data-jump-tab="overview" class="emp-jump-btn px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Return to Overview</button>' +
+        '</div>';
+    }
+
+    function renderActiveTab() {
+        var el = document.getElementById('empMainContent');
+        if (!el || !empData) return;
+        if (activeTab === 'overview') renderOverview(el);
+        else if (activeTab === 'kyc') renderKycTab(el);
+        else if (activeTab === 'bgv') renderBgvTab(el);
+        else if (activeTab === 'payroll') renderPayrollTab(el);
+        else if (activeTab === 'compliance') renderComplianceTab(el);
+        else if (activeTab === 'it') renderItTab(el);
+        else if (activeTab === 'tasks') renderTasksTab(el);
+        else if (activeTab === 'orientation') renderOrientationTab(el);
+        else if (activeTab === 'offer') renderOfferTab(el);
+        else if (activeTab === 'support') renderSupportTab(el);
+
+        el.querySelectorAll('.emp-jump-btn').forEach(function (b) {
+            b.addEventListener('click', function () { switchTab(b.getAttribute('data-jump-tab')); });
+        });
+    }
+
+    /* ---------------- TAB 1: OVERVIEW ---------------- */
+    function renderOverview(el) {
+        var e = empData;
+        var stats = computeComplianceStats(e);
+        var r = 30, circ = 2 * Math.PI * r, off = circ * (1 - stats.pct / 100);
+        var stMap = e.stageStatuses || {};
+        var stageTabMap = {
+            s1_kyc: 'kyc', s2_bgv: 'bgv', s3_refs: 'bgv', s4_payroll: 'payroll',
+            s5_legal: 'compliance', s6_quiz: 'compliance', s7_hardware: 'it', s8_infosec: 'it',
+            s9_tasks: 'tasks', s10_orientation: 'orientation', s11_clearance: 'overview', s12_offer: 'offer'
+        };
+
+        var nextBanner = stats.firstPending
+            ? '<div class="e-card p-4 border-l-[3px] border-l-[var(--brand)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+                  '<div><div class="text-[10px] font-semibold uppercase tracking-wider text-muted">Next Required Action</div><div class="text-sm font-semibold text-ink mt-0.5">Stage ' + stats.firstPending.num + ': ' + escapeHtml(stats.firstPending.title) + '</div></div>' +
+                  '<button type="button" data-jump-tab="' + (stageTabMap[stats.firstPending.key] || 'overview') + '" class="emp-jump-btn px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">Proceed &rarr;</button>' +
+              '</div>'
+            : '';
+
+        var pipelineHtml = stageDefs.map(function (sd) {
+            var sObj = stMap[sd.key] || { status: 'pending' };
+            var st = sObj.status || 'pending';
+            return '<button type="button" data-jump-tab="' + (stageTabMap[sd.key] || 'overview') + '" class="emp-jump-btn text-left p-3.5 rounded-xl border border-line bg-surface hover:border-ink/40 transition-all cursor-pointer">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                    '<span class="text-[10px] font-bold text-muted tabular-nums">STAGE ' + sd.num + '</span>' +
+                    '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(st) + '">' + escapeHtml(st) + '</span>' +
+                '</div>' +
+                '<div class="text-xs font-semibold text-ink mt-1.5 truncate">' + escapeHtml(sd.title) + '</div>' +
+                (sObj.adminNote ? '<div class="text-[10px] text-amber-600 mt-1 truncate">' + escapeHtml(sObj.adminNote) + '</div>' : '') +
+            '</button>';
+        }).join('');
+
+        var prov = e.itProvisioning || {};
+        var provItems = [
+            { k: 'officialEmail', label: 'Official Email' },
+            { k: 'githubOrg', label: 'GitHub Org Invite' },
+            { k: 'projectRepo', label: 'Project Repo Access' },
+            { k: 'erpTool', label: 'ERP / Task Tool' },
+            { k: 'digitalId', label: 'Digital Employee ID' }
+        ];
+
+        var def = e.deferralRequest || {};
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 sm:p-6 border-t-[3px] border-t-[var(--brand)] flex flex-col lg:flex-row lg:items-center justify-between gap-5">' +
+                    '<div class="space-y-1.5 min-w-0">' +
+                        '<div class="flex flex-wrap items-center gap-2">' +
+                            '<span class="px-2.5 py-0.5 rounded bg-canvas border border-line text-[10px] font-semibold text-ink">' + escapeHtml(e.empId) + '</span>' +
+                            '<span class="px-2.5 py-0.5 rounded bg-canvas border border-line text-[10px] font-medium text-muted">' + escapeHtml(e.role) + '</span>' +
+                            '<span class="px-2.5 py-0.5 rounded border text-[10px] font-semibold ' + (stats.day1Cleared ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30' : 'bg-amber-500/10 text-amber-600 border-amber-500/30') + '">' + (stats.day1Cleared ? 'Day-1 Cleared to Join' : 'Day-1 Blocked — ' + stats.pendingCount + ' Pending') + '</span>' +
+                        '</div>' +
+                        '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-ink truncate">' + escapeHtml(e.fullName) + '</h1>' +
+                        '<div class="text-xs text-muted">Reporting Manager: <strong class="text-ink">' + escapeHtml(e.reportingManager || 'Assigned') + '</strong> &middot; Joining Date: <strong class="text-ink">' + escapeHtml(e.joiningDate) + '</strong></div>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-canvas border border-line shrink-0">' +
+                        '<svg class="w-14 h-14 shrink-0" viewBox="0 0 72 72">' +
+                            '<circle cx="36" cy="36" r="' + r + '" fill="none" stroke="var(--border-line)" stroke-width="6"></circle>' +
+                            '<circle cx="36" cy="36" r="' + r + '" fill="none" stroke="var(--brand)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '" class="gpa-ring-circle"></circle>' +
+                            '<text x="36" y="40" text-anchor="middle" fill="var(--text-ink)" font-size="13" font-weight="700">' + stats.pct + '%</text>' +
+                        '</svg>' +
+                        '<div>' +
+                            '<div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Pre-Joining</div>' +
+                            '<div class="text-sm font-bold text-ink tabular-nums">' + stats.done + ' / ' + stats.total + ' Stages</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+
+                (e.adminRemarks ? '<div class="e-card p-4 border-l-[3px] border-l-amber-500 text-xs text-ink"><strong class="font-semibold">HR / Manager Note:</strong> ' + escapeHtml(e.adminRemarks) + '</div>' : '') +
+                nextBanner +
+
+                '<div class="space-y-2.5">' +
+                    '<div class="text-xs font-semibold uppercase tracking-wider text-muted px-1">12-Stage Pre-Joining Pipeline</div>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' + pipelineHtml + '</div>' +
+                '</div>' +
+
+                '<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">' +
+                    '<div class="e-card p-5 space-y-3">' +
+                        '<h2 class="text-xs font-semibold uppercase tracking-wider text-muted">IT Access &amp; Provisioning</h2>' +
+                        '<div class="space-y-2">' +
+                            provItems.map(function (it) {
+                                var val = prov[it.k] || 'pending';
+                                return '<div class="flex items-center justify-between text-xs py-1 border-b border-line last:border-b-0"><span class="text-ink font-medium">' + it.label + '</span><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(val) + '">' + escapeHtml(val) + '</span></div>';
+                            }).join('') +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="e-card p-5 space-y-3">' +
+                        '<h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Escalation Directory</h2>' +
+                        '<div class="space-y-2.5 text-xs">' +
+                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Reporting Manager</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.reportingManager || 'Engineering Lead') + '</div></div>' +
+                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">HR Coordinator</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.hrCoordinator || 'Vforever People Desk') + '</div></div>' +
+                            '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">IT Operations</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.itLead || 'Vforever IT Operations') + '</div></div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="e-card p-5 space-y-3">' +
+                        '<div class="flex items-center justify-between"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Joining Date Extension</h2>' +
+                        (def.status && def.status !== 'none' ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(def.status === 'approved' ? 'verified' : (def.status === 'rejected' ? 'rejected' : 'submitted')) + '">' + escapeHtml(def.status) + '</span>' : '') +
+                        '</div>' +
+                        '<input id="defDateInp" type="date" value="' + escapeHtml(def.requestedDate || e.joiningDate) + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-1.5 text-xs outline-none" />' +
+                        '<textarea id="defReasonInp" rows="2" placeholder="Reason for joining date change (e.g. university exam)..." class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(def.reason || '') + '</textarea>' +
+                        (def.adminNote ? '<div class="text-[11px] text-muted">Admin Note: <strong class="text-ink">' + escapeHtml(def.adminNote) + '</strong></div>' : '') +
+                        '<button type="button" id="submitDefBtn" class="w-full py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Request Date Change</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        document.getElementById('submitDefBtn').addEventListener('click', async function () {
+            var requestedDate = document.getElementById('defDateInp').value;
+            var reason = document.getElementById('defReasonInp').value.trim();
+            if (!requestedDate || !reason) return showToast('Enter proposed date and reason.');
+            try {
+                await apiJson('/api/emp/deferral/' + encodeURIComponent(activeEmpId), {
+                    method: 'POST',
+                    body: JSON.stringify({ requestedDate: requestedDate, reason: reason })
+                });
+                await refreshMe(false);
+                renderActiveTab();
+                playUiSound('send');
+                showToast('Joining date request submitted.');
+            } catch (err) { showToast(err.message || 'Failed.'); }
+        });
+    }
+
+    /* ---------------- TAB 2: KYC (STAGE 01) ---------------- */
+    function renderKycTab(el) {
+        var e = empData;
+        var st = (e.stageStatuses && e.stageStatuses.s1_kyc) || { status: 'pending' };
+        var k = e.kycData || {};
+        var sub = subTabs.kyc || 'identity';
+        var kycUrl = normalizeUrl(e.kycLink);
+
+        var subHtml = '';
+        if (sub === 'identity') {
+            subHtml =
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">PAN Number</label><input id="kycPan" type="text" value="' + escapeHtml(k.pan || '') + '" placeholder="ABCDE1234F" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs uppercase outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Aadhaar / Govt ID URL</label><input id="kycAadhaarUrl" type="url" value="' + escapeHtml(k.aadhaarUrl || '') + '" placeholder="https://drive.google.com/..." class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Passport / Voter ID URL (Optional)</label><input id="kycPassportUrl" type="url" value="' + escapeHtml(k.passportUrl || '') + '" placeholder="https://..." class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Live Photo / Selfie URL</label><input id="kycPhotoUrl" type="url" value="' + escapeHtml(k.photoUrl || '') + '" placeholder="https://..." class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                '</div>';
+        } else if (sub === 'address') {
+            subHtml =
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                    '<div class="sm:col-span-2"><label class="block text-xs font-medium text-ink mb-1">Current Residential Address</label><textarea id="kycCurrAddr" rows="2" class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(k.currentAddress || '') + '</textarea></div>' +
+                    '<div class="sm:col-span-2"><label class="block text-xs font-medium text-ink mb-1">Permanent Address</label><textarea id="kycPermAddr" rows="2" class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(k.permanentAddress || '') + '</textarea></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Pincode &amp; City</label><input id="kycPincode" type="text" value="' + escapeHtml(k.pincode || e.city || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Address Proof URL</label><input id="kycAddrProofUrl" type="url" value="' + escapeHtml(k.addressProofUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                '</div>';
+        } else {
+            subHtml =
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Father / Mother Full Name</label><input id="kycParent" type="text" value="' + escapeHtml(k.parentName || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Blood Group</label><input id="kycBlood" type="text" value="' + escapeHtml(k.bloodGroup || '') + '" placeholder="O+, A+, B+..." class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Primary Emergency Contact</label><input id="kycEmg1" type="text" value="' + escapeHtml(k.emergency1 || '') + '" placeholder="Name & Phone" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Secondary Emergency Contact</label><input id="kycEmg2" type="text" value="' + escapeHtml(k.emergency2 || '') + '" placeholder="Name & Phone" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                '</div>';
+        }
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
+                    '<div><div class="flex items-center gap-2"><h1 class="text-base font-bold text-ink">Stage 01 — Primary KYC &amp; Identity</h1><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st.status) + '">' + escapeHtml(st.status) + '</span></div>' +
+                    (st.adminNote ? '<p class="text-xs text-amber-600 mt-1">' + escapeHtml(st.adminNote) + '</p>' : '') + '</div>' +
+                '</div>' +
+
+                '<div class="e-card p-5 space-y-3 border-l-[3px] border-l-[var(--brand)]">' +
+                    '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+                        '<div><h2 class="text-sm font-semibold text-ink">External KYC Verification</h2><p class="text-xs text-muted mt-0.5">Complete verification via the assigned link, then submit confirmation below.</p></div>' +
+                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer shrink-0">Complete KYC &rarr;</button>' : '<span class="text-xs text-amber-600 font-medium">KYC Link Pending from Admin</span>') +
+                    '</div>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2 border-t border-line">' +
+                        '<input id="kycRefInput" type="text" value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="KYC Reference ID / Completion Note..." class="sm:col-span-8 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
+                        '<button type="button" id="markKycSubBtn" class="sm:col-span-4 py-2 px-4 rounded-lg bg-surface hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer">' + (e.kycSubmitted ? 'KYC Marked Submitted ✓' : 'Mark KYC Submitted') + '</button>' +
+                    '</div>' +
+                '</div>' +
+
+                '<div class="e-card p-5 space-y-4">' +
+                    '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
+                        [{ id: 'identity', label: 'Identity Proofs' }, { id: 'address', label: 'Addresses' }, { id: 'family', label: 'Family & Emergency' }].map(function (t) {
+                            return '<button type="button" data-ksub="' + t.id + '" class="kyc-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
+                        }).join('') +
+                    '</div>' +
+                    subHtml +
+                    '<div class="flex justify-end pt-2"><button type="button" id="saveKycBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Save &amp; Submit Stage 01</button></div>' +
+                '</div>' +
+            '</div>';
+
+        var kBtn = document.getElementById('openKycLinkBtn');
+        if (kBtn) kBtn.addEventListener('click', function () { window.open(kBtn.getAttribute('data-url'), '_blank', 'noopener,noreferrer'); });
+
+        document.getElementById('markKycSubBtn').addEventListener('click', function () {
+            var ref = document.getElementById('kycRefInput').value.trim();
+            saveEmployee({ kycSubmitted: true, kycRefNote: ref, submitStage: 's1_kyc', activityAction: 'Submitted KYC Confirmation', activityDetail: ref }, 'KYC marked as submitted for review.');
+        });
+
+        el.querySelectorAll('.kyc-sub-btn').forEach(function (b) {
+            b.addEventListener('click', function () { subTabs.kyc = b.getAttribute('data-ksub'); renderKycTab(el); });
+        });
+
+        document.getElementById('saveKycBtn').addEventListener('click', function () {
+            var next = Object.assign({}, k);
+            if (sub === 'identity') {
+                next.pan = document.getElementById('kycPan').value.trim().toUpperCase();
+                next.aadhaarUrl = document.getElementById('kycAadhaarUrl').value.trim();
+                next.passportUrl = document.getElementById('kycPassportUrl').value.trim();
+                next.photoUrl = document.getElementById('kycPhotoUrl').value.trim();
+            } else if (sub === 'address') {
+                next.currentAddress = document.getElementById('kycCurrAddr').value.trim();
+                next.permanentAddress = document.getElementById('kycPermAddr').value.trim();
+                next.pincode = document.getElementById('kycPincode').value.trim();
+                next.addressProofUrl = document.getElementById('kycAddrProofUrl').value.trim();
+            } else {
+                next.parentName = document.getElementById('kycParent').value.trim();
+                next.bloodGroup = document.getElementById('kycBlood').value.trim();
+                next.emergency1 = document.getElementById('kycEmg1').value.trim();
+                next.emergency2 = document.getElementById('kycEmg2').value.trim();
+            }
+            saveEmployee({ kycData: next, submitStage: 's1_kyc', activityAction: 'Updated Stage 01 KYC Details' }, 'KYC details saved.');
+        });
+    }
+
+    /* ---------------- TAB 3: BGV & REFERENCES (STAGES 02 & 03) ---------------- */
+    function renderBgvTab(el) {
+        var e = empData;
+        var acc2 = getStageAccess(e, 's2_bgv');
+        if (!acc2.allowed) { el.innerHTML = renderLockedGate('02', 'Academic & Background Verification', acc2.reason); return; }
+        var st2 = (e.stageStatuses && e.stageStatuses.s2_bgv) || { status: 'pending' };
+        var st3 = (e.stageStatuses && e.stageStatuses.s3_refs) || { status: 'pending' };
+        var b = e.bgvData || {};
+        var sub = subTabs.bgv || 'academics';
+        var refs = Array.isArray(b.references) && b.references.length === 3 ? b.references : [{ role: 'College Faculty' }, { role: 'Project Mentor' }, { role: 'Peer / Team Lead' }];
+
+        var subHtml = '';
+        if (sub === 'academics') {
+            subHtml =
+                '<div class="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/30 text-xs space-y-1">' +
+                    '<div class="font-semibold text-emerald-600">College NOC Status</div>' +
+                    '<div class="text-ink">' + escapeHtml(b.collegeNocNote || 'Pre-Sem Joining — Final exams pending, so College NOC not required at this stage') + '</div>' +
+                '</div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">10th Board, Year &amp; %</label><input id="bgv10" type="text" value="' + escapeHtml(b.tenthDetails || '') + '" placeholder="CBSE, 2020, 92%" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">10th Marksheet URL</label><input id="bgv10Url" type="url" value="' + escapeHtml(b.tenthUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">12th Board, Year &amp; %</label><input id="bgv12" type="text" value="' + escapeHtml(b.twelfthDetails || '') + '" placeholder="CBSE, 2022, 89%" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">12th Marksheet URL</label><input id="bgv12Url" type="url" value="' + escapeHtml(b.twelfthUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">University / College &amp; Roll No.</label><input id="bgvUniv" type="text" value="' + escapeHtml(b.university || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">All-Semesters Marksheet URL</label><input id="bgvGradUrl" type="url" value="' + escapeHtml(b.gradUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Resume URL</label><input id="bgvResumeUrl" type="url" value="' + escapeHtml(b.resumeUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">College ID URL</label><input id="bgvCidUrl" type="url" value="' + escapeHtml(b.collegeIdUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                '</div>';
+        } else if (sub === 'gap') {
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Past Internship / Employment (if any)</label><textarea id="bgvPastExp" rows="2" placeholder="Company, Role, Duration..." class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(b.pastExperience || '') + '</textarea></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Academic / Career Gap Explanation (write "None" if no gap)</label><textarea id="bgvGap" rows="2" class="w-full bg-canvas border border-line rounded-lg p-2.5 text-xs outline-none">' + escapeHtml(b.gapExplanation || '') + '</textarea></div>' +
+                '</div>';
+        } else {
+            subHtml =
+                '<div class="space-y-3">' +
+                    refs.map(function (rf, i) {
+                        return '<div class="p-3.5 rounded-xl bg-canvas border border-line grid grid-cols-1 sm:grid-cols-4 gap-2">' +
+                            '<div class="sm:col-span-4 text-[11px] font-semibold text-ink">Reference 0' + (i + 1) + ' (' + escapeHtml(rf.role || 'Reference') + ')</div>' +
+                            '<input id="refName-' + i + '" type="text" value="' + escapeHtml(rf.name || '') + '" placeholder="Full Name" class="bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                            '<input id="refDesg-' + i + '" type="text" value="' + escapeHtml(rf.designation || '') + '" placeholder="Designation" class="bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                            '<input id="refPhone-' + i + '" type="text" value="' + escapeHtml(rf.phone || '') + '" placeholder="Phone" class="bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                            '<input id="refEmail-' + i + '" type="email" value="' + escapeHtml(rf.email || '') + '" placeholder="Email" class="bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
+                        '</div>';
+                    }).join('') +
+                '</div>';
+        }
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 flex flex-wrap items-center justify-between gap-3">' +
+                    '<div><h1 class="text-base font-bold text-ink">Stages 02 &amp; 03 — Academic BGV &amp; 3 References</h1></div>' +
+                    '<div class="flex gap-2"><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st2.status) + '">BGV: ' + escapeHtml(st2.status) + '</span><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st3.status) + '">Refs: ' + escapeHtml(st3.status) + '</span></div>' +
+                '</div>' +
+                '<div class="e-card p-5 space-y-4">' +
+                    '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
+                        [{ id: 'academics', label: 'Academics & College NOC' }, { id: 'gap', label: 'Experience / Gap' }, { id: 'refs', label: '3 Mandatory References' }].map(function (t) {
+                            return '<button type="button" data-bsub="' + t.id + '" class="bgv-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
+                        }).join('') +
+                    '</div>' +
+                    subHtml +
+                    '<div class="flex justify-end pt-2"><button type="button" id="saveBgvBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">' + (sub === 'refs' ? 'Save &amp; Submit References (Stage 03)' : 'Save &amp; Submit BGV (Stage 02)') + '</button></div>' +
+                '</div>' +
+            '</div>';
+
+        el.querySelectorAll('.bgv-sub-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () { subTabs.bgv = btn.getAttribute('data-bsub'); renderBgvTab(el); });
+        });
+
+        document.getElementById('saveBgvBtn').addEventListener('click', function () {
+            var next = Object.assign({}, b);
+            var stageToSubmit = 's2_bgv';
+            if (sub === 'academics') {
+                next.tenthDetails = document.getElementById('bgv10').value.trim();
+                next.tenthUrl = document.getElementById('bgv10Url').value.trim();
+                next.twelfthDetails = document.getElementById('bgv12').value.trim();
+                next.twelfthUrl = document.getElementById('bgv12Url').value.trim();
+                next.university = document.getElementById('bgvUniv').value.trim();
+                next.gradUrl = document.getElementById('bgvGradUrl').value.trim();
+                next.resumeUrl = document.getElementById('bgvResumeUrl').value.trim();
+                next.collegeIdUrl = document.getElementById('bgvCidUrl').value.trim();
+            } else if (sub === 'gap') {
+                next.pastExperience = document.getElementById('bgvPastExp').value.trim();
+                next.gapExplanation = document.getElementById('bgvGap').value.trim();
+            } else {
+                stageToSubmit = 's3_refs';
+                next.references = [0, 1, 2].map(function (i) {
+                    return {
+                        role: refs[i] ? refs[i].role : 'Reference',
+                        name: document.getElementById('refName-' + i).value.trim(),
+                        designation: document.getElementById('refDesg-' + i).value.trim(),
+                        phone: document.getElementById('refPhone-' + i).value.trim(),
+                        email: document.getElementById('refEmail-' + i).value.trim()
+                    };
+                });
+            }
+            saveEmployee({ bgvData: next, submitStage: stageToSubmit, activityAction: 'Submitted ' + stageToSubmit }, 'Saved & submitted for review.');
+        });
+    }
+
+    /* ---------------- TAB 4: PAYROLL & TAX (STAGE 04) ---------------- */
+    function renderPayrollTab(el) {
+        var e = empData;
+        var acc = getStageAccess(e, 's4_payroll');
+        if (!acc.allowed) { el.innerHTML = renderLockedGate('04', 'Bank, Tax & Payroll Setup', acc.reason); return; }
+        var st = (e.stageStatuses && e.stageStatuses.s4_payroll) || { status: 'pending' };
+        var p = e.payrollData || {};
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 flex flex-wrap items-center justify-between gap-3">' +
+                    '<div><h1 class="text-base font-bold text-ink">Stage 04 — Bank, Tax &amp; Payroll Setup</h1><p class="text-xs text-muted mt-0.5">Compensation: <strong class="text-ink">' + escapeHtml(e.compensation) + '</strong> &middot; Probation: <strong class="text-ink">' + escapeHtml(e.probationPeriod) + '</strong></p></div>' +
+                    '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st.status) + '">' + escapeHtml(st.status) + '</span>' +
+                '</div>' +
+                '<div class="e-card p-5 space-y-4">' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">' +
+                        '<div><label class="block text-xs font-medium text-ink mb-1">Account Holder Name</label><input id="payHolder" type="text" value="' + escapeHtml(p.holderName || e.fullName) + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                        '<div><label class="block text-xs font-medium text-ink mb-1">Bank Name &amp; Branch</label><input id="payBank" type="text" value="' + escapeHtml(p.bankName || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                        '<div><label class="block text-xs font-medium text-ink mb-1">IFSC Code</label><input id="payIfsc" type="text" value="' + escapeHtml(p.ifsc || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs uppercase outline-none" /></div>' +
+                        '<div><label class="block text-xs font-medium text-ink mb-1">Account Number</label><input id="payAcc" type="text" value="' + escapeHtml(p.accountNumber || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs tabular-nums outline-none" /></div>' +
+                        '<div><label class="block text-xs font-medium text-ink mb-1">Confirm Account Number</label><input id="payAcc2" type="text" value="' + escapeHtml(p.accountNumber || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs tabular-nums outline-none" /></div>' +
+                        '<div><label class="block text-xs font-medium text-ink mb-1">UPI ID</label><input id="payUpi" type="text" value="' + escapeHtml(p.upiId || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                        '<div><label class="block text-xs font-medium text-ink mb-1">Cancelled Cheque / Passbook URL</label><input id="payCheque" type="url" value="' + escapeHtml(p.chequeUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                        '<div><label class="block text-xs font-medium text-ink mb-1">Tax Regime</label><select id="payTax" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none"><option value="New Regime"' + (p.taxRegime === 'New Regime' ? ' selected' : '') + '>New Regime</option><option value="Old Regime"' + (p.taxRegime === 'Old Regime' ? ' selected' : '') + '>Old Regime</option></select></div>' +
+                        '<div class="flex items-end pb-2"><label class="inline-flex items-center gap-2 text-xs text-ink cursor-pointer"><input id="payPanLink" type="checkbox"' + (p.panAadhaarLinked ? ' checked' : '') + ' /><span>PAN &amp; Aadhaar Linked</span></label></div>' +
+                    '</div>' +
+                    '<div class="flex justify-end"><button type="button" id="savePayBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Save &amp; Submit Stage 04</button></div>' +
+                '</div>' +
+            '</div>';
+
+        document.getElementById('savePayBtn').addEventListener('click', function () {
+            var a1 = document.getElementById('payAcc').value.trim();
+            var a2 = document.getElementById('payAcc2').value.trim();
+            if (a1 && a1 !== a2) return showToast('Account numbers do not match.');
+            var next = {
+                holderName: document.getElementById('payHolder').value.trim(),
+                bankName: document.getElementById('payBank').value.trim(),
+                ifsc: document.getElementById('payIfsc').value.trim().toUpperCase(),
+                accountNumber: a1,
+                upiId: document.getElementById('payUpi').value.trim(),
+                chequeUrl: document.getElementById('payCheque').value.trim(),
+                taxRegime: document.getElementById('payTax').value,
+                panAadhaarLinked: document.getElementById('payPanLink').checked
+            };
+            saveEmployee({ payrollData: next, submitStage: 's4_payroll', activityAction: 'Submitted Payroll & Bank Details' }, 'Payroll details submitted.');
+        });
+    }
+
+    /* ---------------- TAB 5: COMPLIANCE, LEGAL & QUIZ (STAGES 05 & 06) ---------------- */
+    function renderComplianceTab(el) {
+        var e = empData;
+        var acc5 = getStageAccess(e, 's5_legal');
+        if (!acc5.allowed) { el.innerHTML = renderLockedGate('05', '7-Clause Legal & Compliance', acc5.reason); return; }
+        var st5 = (e.stageStatuses && e.stageStatuses.s5_legal) || { status: 'pending' };
+        var st6 = (e.stageStatuses && e.stageStatuses.s6_quiz) || { status: 'pending' };
+        var comp = e.complianceData || {};
+        var signed = comp.signedClauses || {};
+        var sub = subTabs.compliance || 'legal';
+        var clauses = empConfig.clauses || [];
+        var quiz = empConfig.quiz || [];
+
+        var subHtml = '';
+        if (sub === 'legal') {
+            subHtml =
+                '<div class="space-y-3">' +
+                    clauses.map(function (cl) {
+                        var isChk = Boolean(signed[cl.id]);
+                        return '<div class="p-4 rounded-xl bg-canvas border border-line space-y-2">' +
+                            '<label class="flex items-start gap-2.5 cursor-pointer"><input type="checkbox" data-cl-id="' + escapeHtml(cl.id) + '" class="clause-chk mt-0.5"' + (isChk ? ' checked' : '') + ' />' +
+                            '<div><div class="text-xs font-semibold text-ink">' + escapeHtml(cl.title) + '</div><p class="text-xs text-muted mt-1 leading-relaxed">' + escapeHtml(cl.text) + '</p></div></label>' +
+                        '</div>';
+                    }).join('') +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2">' +
+                        '<input id="legalSigInp" type="text" value="' + escapeHtml(comp.legalSignature || '') + '" placeholder="Type Full Legal Name as Digital Signature..." class="sm:col-span-8 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
+                        '<button type="button" id="submitLegalBtn" class="sm:col-span-4 py-2 px-4 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Sign All Clauses (Stage 05)</button>' +
+                    '</div>' +
+                '</div>';
+        } else if (sub === 'integrity') {
+            subHtml =
+                '<div class="space-y-3">' +
+                    '<label class="flex items-start gap-2.5 p-4 rounded-xl bg-canvas border border-line cursor-pointer"><input id="intNoCase" type="checkbox"' + (comp.noPendingLegalCase ? ' checked' : '') + ' class="mt-0.5" /><span class="text-xs text-ink">I declare that I have zero pending criminal, legal, or disciplinary proceedings and all submitted documents are authentic.</span></label>' +
+                    '<label class="flex items-start gap-2.5 p-4 rounded-xl bg-canvas border border-line cursor-pointer"><input id="intBgvConsent" type="checkbox"' + (comp.bgvConsent ? ' checked' : '') + ' class="mt-0.5" /><span class="text-xs text-ink">I authorize Vforever and its verification partners to conduct academic, identity, and reference background checks.</span></label>' +
+                    '<div class="flex justify-end"><button type="button" id="saveIntBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Save Integrity Declaration</button></div>' +
+                '</div>';
+        } else {
+            var acc6 = getStageAccess(e, 's6_quiz');
+            if (!acc6.allowed) {
+                subHtml = '<div class="p-6 text-center text-xs text-muted">' + escapeHtml(acc6.reason) + '</div>';
+            } else {
+                subHtml =
+                    '<div class="space-y-4">' +
+                        '<div class="flex items-center justify-between text-xs"><span class="font-semibold text-ink">Mandatory 100% Pass Assessment (' + quiz.length + ' Questions)</span>' +
+                        (comp.quizPassed ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 font-semibold">Passed ' + comp.quizScore + '/' + comp.quizTotal + '</span>' : '<span class="text-muted">Score 100% to clear Stage 06</span>') +
+                        '</div>' +
+                        quiz.map(function (q, qi) {
+                            return '<div class="p-4 rounded-xl bg-canvas border border-line space-y-2">' +
+                                '<div class="text-xs font-semibold text-ink">' + (qi + 1) + '. ' + escapeHtml(q.q) + '</div>' +
+                                '<div class="space-y-1.5">' +
+                                    q.opts.map(function (opt, oi) {
+                                        return '<label class="flex items-center gap-2 text-xs text-ink cursor-pointer"><input type="radio" name="eq-' + escapeHtml(q.id) + '" value="' + oi + '"' + (Number(quizAnswers[q.id]) === oi ? ' checked' : '') + ' class="emp-quiz-opt" data-qid="' + escapeHtml(q.id) + '" /><span>' + escapeHtml(opt) + '</span></label>';
+                                    }).join('') +
+                                '</div>' +
+                            '</div>';
+                        }).join('') +
+                        '<div class="flex justify-end"><button type="button" id="submitQuizBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Submit Compliance Quiz</button></div>' +
+                    '</div>';
+            }
+        }
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 flex flex-wrap items-center justify-between gap-3">' +
+                    '<div><h1 class="text-base font-bold text-ink">Stages 05 &amp; 06 — Compliance, Legal &amp; Policy Quiz</h1></div>' +
+                    '<div class="flex gap-2"><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st5.status) + '">Legal: ' + escapeHtml(st5.status) + '</span><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st6.status) + '">Quiz: ' + escapeHtml(st6.status) + '</span></div>' +
+                '</div>' +
+                '<div class="e-card p-5 space-y-4">' +
+                    '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
+                        [{ id: 'legal', label: '7 Legal Clauses' }, { id: 'integrity', label: 'Integrity Consent' }, { id: 'quiz', label: 'Policy Quiz (100%)' }].map(function (t) {
+                            return '<button type="button" data-csub="' + t.id + '" class="comp-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
+                        }).join('') +
+                    '</div>' +
+                    subHtml +
+                '</div>' +
+            '</div>';
+
+        el.querySelectorAll('.comp-sub-btn').forEach(function (b) {
+            b.addEventListener('click', function () { subTabs.compliance = b.getAttribute('data-csub'); renderComplianceTab(el); });
+        });
+
+        var subLegal = document.getElementById('submitLegalBtn');
+        if (subLegal) {
+            subLegal.addEventListener('click', function () {
+                var nextSigned = {};
+                var allChecked = true;
+                el.querySelectorAll('.clause-chk').forEach(function (chk) {
+                    nextSigned[chk.getAttribute('data-cl-id')] = chk.checked;
+                    if (!chk.checked) allChecked = false;
+                });
+                var sig = document.getElementById('legalSigInp').value.trim();
+                if (!allChecked || !sig) return showToast('Accept all 7 clauses and enter your legal signature.');
+                var next = Object.assign({}, comp, { signedClauses: nextSigned, legalSignature: sig, signedAt: new Date().toISOString() });
+                saveEmployee({ complianceData: next, submitStage: 's5_legal', activityAction: 'Signed 7 Legal & NDA Clauses', activityDetail: 'Signature: ' + sig }, 'Legal clauses signed & submitted.');
+            });
+        }
+
+        var saveInt = document.getElementById('saveIntBtn');
+        if (saveInt) {
+            saveInt.addEventListener('click', function () {
+                var c1 = document.getElementById('intNoCase').checked;
+                var c2 = document.getElementById('intBgvConsent').checked;
+                if (!c1 || !c2) return showToast('Both integrity declarations are mandatory.');
+                var next = Object.assign({}, comp, { noPendingLegalCase: c1, bgvConsent: c2 });
+                saveEmployee({ complianceData: next, activityAction: 'Saved Integrity Consent' }, 'Integrity declaration saved.');
+            });
+        }
+
+        el.querySelectorAll('.emp-quiz-opt').forEach(function (r) {
+            r.addEventListener('change', function () { quizAnswers[r.getAttribute('data-qid')] = Number(r.value); });
+        });
+
+        var subQuiz = document.getElementById('submitQuizBtn');
+        if (subQuiz) {
+            subQuiz.addEventListener('click', async function () {
+                try {
+                    var res = await apiJson('/api/emp/quiz/' + encodeURIComponent(activeEmpId), {
+                        method: 'POST',
+                        body: JSON.stringify({ answers: quizAnswers })
+                    });
+                    if (res && res.employee) empData = res.employee;
+                    await refreshMe(false);
+                    renderActiveTab();
+                    if (res.passed) { playUiSound('book'); showToast('Passed 100%! Stage 06 cleared.'); }
+                    else { playUiSound('error'); showToast('Score ' + res.correct + '/' + res.total + '. 100% required — retry.'); }
+                } catch (err) { showToast(err.message || 'Quiz error'); }
+            });
+        }
+    }
+
+    /* ---------------- TAB 6: IT & SECURITY AUDIT (STAGES 07 & 08) ---------------- */
+    function renderItTab(el) {
+        var e = empData;
+        var acc7 = getStageAccess(e, 's7_hardware');
+        if (!acc7.allowed) { el.innerHTML = renderLockedGate('07', 'Hardware & InfoSec Audit', acc7.reason); return; }
+        var st7 = (e.stageStatuses && e.stageStatuses.s7_hardware) || { status: 'pending' };
+        var st8 = (e.stageStatuses && e.stageStatuses.s8_infosec) || { status: 'pending' };
+        var it = e.itAuditData || {};
+        var sub = subTabs.it || 'hardware';
+
+        var subHtml = '';
+        if (sub === 'hardware') {
+            subHtml =
+                '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Laptop Brand &amp; Model</label><input id="itLaptop" type="text" value="' + escapeHtml(it.laptopModel || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Processor &amp; RAM (GB)</label><input id="itCpuRam" type="text" value="' + escapeHtml(it.cpuRam || '') + '" placeholder="i5 12th Gen / 16GB" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">OS Version &amp; Storage</label><input id="itOs" type="text" value="' + escapeHtml(it.osStorage || '') + '" placeholder="Windows 11 / 512GB SSD" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Broadband Provider &amp; Speed (Mbps)</label><input id="itNet" type="text" value="' + escapeHtml(it.broadband || '') + '" placeholder="JioFiber 100 Mbps" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Speedtest Screenshot URL</label><input id="itSpeedUrl" type="url" value="' + escapeHtml(it.speedtestUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">Power Backup &amp; Desk Photo URL</label><input id="itDeskUrl" type="url" value="' + escapeHtml(it.deskPhotoUrl || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                '</div>';
+        } else {
+            subHtml =
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">GitHub Username</label><input id="itGhUser" type="text" value="' + escapeHtml(it.githubUser || e.github || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /></div>' +
+                    '<div><label class="block text-xs font-medium text-ink mb-1">SSH Public Key Fingerprint</label><input id="itSsh" type="text" value="' + escapeHtml(it.sshFingerprint || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs font-mono outline-none" /></div>' +
+                    '<label class="flex items-center gap-2 p-3 rounded-lg bg-canvas border border-line text-xs text-ink cursor-pointer"><input id="it2fa" type="checkbox"' + (it.github2fa ? ' checked' : '') + ' /><span>GitHub 2FA Enabled</span></label>' +
+                    '<label class="flex items-center gap-2 p-3 rounded-lg bg-canvas border border-line text-xs text-ink cursor-pointer"><input id="itEnc" type="checkbox"' + (it.diskEncrypted ? ' checked' : '') + ' /><span>OS Disk Encryption &amp; Antivirus Active</span></label>' +
+                '</div>';
+        }
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 flex flex-wrap items-center justify-between gap-3">' +
+                    '<div><h1 class="text-base font-bold text-ink">Stages 07 &amp; 08 — IT, Hardware &amp; InfoSec Audit</h1></div>' +
+                    '<div class="flex gap-2"><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st7.status) + '">Hardware: ' + escapeHtml(st7.status) + '</span><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st8.status) + '">InfoSec: ' + escapeHtml(st8.status) + '</span></div>' +
+                '</div>' +
+                '<div class="e-card p-5 space-y-4">' +
+                    '<div class="flex flex-wrap gap-1.5 border-b border-line pb-3">' +
+                        [{ id: 'hardware', label: 'Hardware & Network' }, { id: 'infosec', label: 'InfoSec & GitHub' }].map(function (t) {
+                            return '<button type="button" data-isub="' + t.id + '" class="it-sub-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ' + (sub === t.id ? 'bg-ink text-white' : 'bg-canvas text-muted hover:text-ink') + '">' + t.label + '</button>';
+                        }).join('') +
+                    '</div>' +
+                    subHtml +
+                    '<div class="flex justify-end"><button type="button" id="saveItBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">' + (sub === 'hardware' ? 'Submit Hardware Audit (Stage 07)' : 'Submit InfoSec Audit (Stage 08)') + '</button></div>' +
+                '</div>' +
+            '</div>';
+
+        el.querySelectorAll('.it-sub-btn').forEach(function (b) {
+            b.addEventListener('click', function () { subTabs.it = b.getAttribute('data-isub'); renderItTab(el); });
+        });
+
+        document.getElementById('saveItBtn').addEventListener('click', function () {
+            var next = Object.assign({}, it);
+            var stKey = sub === 'hardware' ? 's7_hardware' : 's8_infosec';
+            if (sub === 'hardware') {
+                next.laptopModel = document.getElementById('itLaptop').value.trim();
+                next.cpuRam = document.getElementById('itCpuRam').value.trim();
+                next.osStorage = document.getElementById('itOs').value.trim();
+                next.broadband = document.getElementById('itNet').value.trim();
+                next.speedtestUrl = document.getElementById('itSpeedUrl').value.trim();
+                next.deskPhotoUrl = document.getElementById('itDeskUrl').value.trim();
+            } else {
+                next.githubUser = document.getElementById('itGhUser').value.trim();
+                next.sshFingerprint = document.getElementById('itSsh').value.trim();
+                next.github2fa = document.getElementById('it2fa').checked;
+                next.diskEncrypted = document.getElementById('itEnc').checked;
+            }
+            saveEmployee({ itAuditData: next, submitStage: stKey, activityAction: 'Submitted ' + stKey }, 'IT Audit submitted.');
+        });
+    }
+
+    /* ---------------- TAB 7: PRE-JOINING TASKS (STAGE 09) ---------------- */
+    function renderTasksTab(el) {
+        var e = empData;
+        var acc = getStageAccess(e, 's9_tasks');
+        if (!acc.allowed) { el.innerHTML = renderLockedGate('09', 'Pre-Joining Mandatory Tasks', acc.reason); return; }
+        var st = (e.stageStatuses && e.stageStatuses.s9_tasks) || { status: 'pending' };
+        var tasks = Array.isArray(e.tasksData) ? e.tasksData : [];
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 flex flex-wrap items-center justify-between gap-3">' +
+                    '<h1 class="text-base font-bold text-ink">Stage 09 — Pre-Joining Mandatory Tasks</h1>' +
+                    '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(st.status) + '">' + escapeHtml(st.status) + '</span>' +
+                '</div>' +
+                '<div class="space-y-3">' +
+                    tasks.map(function (tk, i) {
+                        return '<div class="e-card p-5 space-y-3">' +
+                            '<div class="flex items-start justify-between gap-2"><div><div class="text-sm font-semibold text-ink">' + escapeHtml(tk.title) + '</div><p class="text-xs text-muted mt-0.5">' + escapeHtml(tk.description) + '</p></div><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(tk.status) + '">' + escapeHtml(tk.status) + '</span></div>' +
+                            (tk.adminNote ? '<div class="text-xs text-amber-600">Review Note: ' + escapeHtml(tk.adminNote) + '</div>' : '') +
+                            '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+                                '<input id="tkUrl-' + i + '" type="url" value="' + escapeHtml(tk.proofUrl || '') + '" placeholder="Proof / GitHub / Loom URL..." class="sm:col-span-5 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
+                                '<input id="tkNote-' + i + '" type="text" value="' + escapeHtml(tk.note || '') + '" placeholder="Submission note..." class="sm:col-span-5 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
+                                '<button type="button" data-tk-idx="' + i + '" class="emp-task-sub-btn sm:col-span-2 py-2 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Submit</button>' +
+                            '</div>' +
+                        '</div>';
+                    }).join('') +
+                '</div>' +
+            '</div>';
+
+        el.querySelectorAll('.emp-task-sub-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var i = Number(btn.getAttribute('data-tk-idx'));
+                var url = document.getElementById('tkUrl-' + i).value.trim();
+                var note = document.getElementById('tkNote-' + i).value.trim();
+                if (!url && !note) return showToast('Enter proof URL or note.');
+                var nextTasks = tasks.map(function (t, idx) {
+                    if (idx !== i) return t;
+                    return Object.assign({}, t, { proofUrl: url, note: note, status: 'submitted' });
+                });
+                saveEmployee({ tasksData: nextTasks, submitStage: 's9_tasks', activityAction: 'Submitted Task: ' + tasks[i].title }, 'Task proof submitted.');
+            });
+        });
+    }
+
+    /* ---------------- TAB 8: ORIENTATION (STAGE 10) ---------------- */
+    function renderOrientationTab(el) {
+        var e = empData;
+        var acc = getStageAccess(e, 's10_orientation');
+        if (!acc.allowed) { el.innerHTML = renderLockedGate('10', 'Orientation & Induction Call', acc.reason); return; }
+        var or = e.orientationData || { status: 'none' };
+        var isConf = or.status === 'confirmed' || or.status === 'rescheduled';
+        var canPick = !or.status || or.status === 'none' || or.status === 'cancelled' || or.status === 'reschedule_requested';
+        var meetHref = normalizeUrl(or.meetingLink);
+
+        var mNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        var fd = new Date(calState.year, calState.month, 1).getDay();
+        var dim = new Date(calState.year, calState.month + 1, 0).getDate();
+        var cells = '';
+        for (var b = 0; b < fd; b++) cells += '<div></div>';
+        for (var d = 1; d <= dim; d++) {
+            var iso = calState.year + '-' + pad2(calState.month + 1) + '-' + pad2(d);
+            cells += '<button type="button" data-odate="' + iso + '" class="ocal-day h-9 rounded-lg text-xs font-medium cursor-pointer ' + (iso === orientDate ? 'bg-ink text-white font-semibold' : 'hover:bg-canvas text-ink') + '">' + d + '</button>';
+        }
+        var times = ['10:00 AM', '11:00 AM', '12:30 PM', '03:00 PM', '04:30 PM', '06:00 PM'];
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 flex flex-wrap items-center justify-between gap-3">' +
+                    '<h1 class="text-base font-bold text-ink">Stage 10 — Orientation &amp; Induction Call</h1>' +
+                    '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(or.status || 'pending') + '">' + escapeHtml((or.status || 'pending').replace('_', ' ')) + '</span>' +
+                '</div>' +
+
+                (or.status && or.status !== 'none'
+                    ? '<div class="e-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ' + (isConf ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/5') + '">' +
+                          '<div><div class="text-xs font-semibold uppercase text-ink">' + escapeHtml(or.status.replace('_', ' ')) + '</div><div class="text-base font-bold text-ink mt-1">' + escapeHtml(or.scheduledDate) + ' &middot; ' + escapeHtml(or.scheduledTime) + ' IST</div>' + (or.adminNote ? '<div class="text-xs text-muted mt-1">' + escapeHtml(or.adminNote) + '</div>' : '') + '</div>' +
+                          (isConf && meetHref ? '<button type="button" id="empJoinOrientBtn" data-url="' + escapeHtml(meetHref) + '" class="px-4 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Join Meet &rarr;</button>' : '') +
+                      '</div>'
+                    : '') +
+
+                (canPick
+                    ? '<div class="e-card p-5 space-y-4">' +
+                          '<div class="flex flex-wrap items-center justify-between gap-2"><div class="text-sm font-semibold text-ink">Select Orientation Date &amp; Time</div><button type="button" id="empReqOrientBtn" class="px-5 py-2 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Request Orientation</button></div>' +
+                          '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
+                              '<div class="p-4 rounded-xl border border-line bg-surface space-y-3">' +
+                                  '<div class="flex items-center justify-between"><span class="text-xs font-semibold">' + mNames[calState.month] + ' ' + calState.year + '</span><div class="flex gap-1"><button type="button" id="calPrev" class="px-2 py-1 rounded border border-line text-xs cursor-pointer">&lsaquo;</button><button type="button" id="calNext" class="px-2 py-1 rounded border border-line text-xs cursor-pointer">&rsaquo;</button></div></div>' +
+                                  '<div class="grid grid-cols-7 gap-1 text-center text-[10px] text-muted"><div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div></div>' +
+                                  '<div class="grid grid-cols-7 gap-1">' + cells + '</div>' +
+                              '</div>' +
+                              '<div class="p-4 rounded-xl border border-line bg-surface space-y-3">' +
+                                  '<div class="text-xs font-semibold text-ink">Select Time (IST): <span class="tabular-nums">' + escapeHtml(orientTime) + '</span></div>' +
+                                  '<div class="grid grid-cols-2 gap-2">' +
+                                      times.map(function (t) {
+                                          return '<button type="button" data-otime="' + t + '" class="otime-btn py-2.5 rounded-lg border text-xs font-medium cursor-pointer ' + (t === orientTime ? 'bg-ink text-white border-ink' : 'bg-canvas border-line text-ink') + '">' + t + '</button>';
+                                      }).join('') +
+                                  '</div>' +
+                              '</div>' +
+                          '</div>' +
+                      '</div>'
+                    : '') +
+            '</div>';
+
+        var jm = document.getElementById('empJoinOrientBtn');
+        if (jm) jm.addEventListener('click', function () { playUiSound('book'); window.open(jm.getAttribute('data-url'), '_blank', 'noopener,noreferrer'); });
+
+        var cp = document.getElementById('calPrev');
+        if (cp) cp.addEventListener('click', function () { calState.month--; if (calState.month < 0) { calState.month = 11; calState.year--; } renderOrientationTab(el); });
+        var cn = document.getElementById('calNext');
+        if (cn) cn.addEventListener('click', function () { calState.month++; if (calState.month > 11) { calState.month = 0; calState.year++; } renderOrientationTab(el); });
+        el.querySelectorAll('.ocal-day').forEach(function (b) { b.addEventListener('click', function () { orientDate = b.getAttribute('data-odate'); renderOrientationTab(el); }); });
+        el.querySelectorAll('.otime-btn').forEach(function (b) { b.addEventListener('click', function () { orientTime = b.getAttribute('data-otime'); renderOrientationTab(el); }); });
+
+        var reqBtn = document.getElementById('empReqOrientBtn');
+        if (reqBtn) {
+            reqBtn.addEventListener('click', async function () {
+                try {
+                    await apiJson('/api/emp/orientation/request', { method: 'POST', body: JSON.stringify({ empId: activeEmpId, scheduledDate: orientDate, scheduledTime: orientTime }) });
+                    await refreshMe(false);
+                    renderActiveTab();
+                    playUiSound('book');
+                    showToast('Orientation requested.');
+                } catch (err) { showToast(err.message || 'Failed.'); }
+            });
+        }
+    }
+
+    /* ---------------- TAB 9: FINAL OFFER & ACCEPTANCE (STAGE 12) ---------------- */
+    function renderOfferTab(el) {
+        var e = empData;
+        var acc = getStageAccess(e, 's12_offer');
+        if (!acc.allowed) { el.innerHTML = renderLockedGate('12', 'Final Offer Letter & Acceptance', acc.reason); return; }
+        var off = e.offerData || {};
+        if (!off.issued) {
+            el.innerHTML = renderLockedGate('12', 'Final Offer Letter', 'All prerequisites cleared. Awaiting Final Offer issuance from People Operations.');
+            return;
+        }
+        var offerUrl = normalizeUrl(off.offerLetterUrl);
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter max-w-3xl">' +
+                '<div class="e-card p-6 border-t-[3px] border-t-[var(--brand)] space-y-4">' +
+                    '<div class="flex flex-wrap items-center justify-between gap-2"><h1 class="text-lg font-bold text-ink">Stage 12 — Final Offer Letter</h1><span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(off.accepted ? 'verified' : 'submitted') + '">' + (off.accepted ? 'Offer Accepted' : 'Awaiting Acceptance') + '</span></div>' +
+                    '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">' +
+                        '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Role</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.role) + '</div></div>' +
+                        '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Joining Date</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.joiningDate) + '</div></div>' +
+                        '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Compensation</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.compensation) + '</div></div>' +
+                        '<div class="p-3 rounded-lg bg-canvas border border-line"><div class="text-[10px] text-muted">Probation / Notice</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.probationPeriod + ' / ' + e.noticePeriod) + '</div></div>' +
+                    '</div>' +
+                    (offerUrl ? '<div><button type="button" id="openOfferPdfBtn" data-url="' + escapeHtml(offerUrl) + '" class="px-4 py-2 rounded-lg bg-canvas hover:bg-neutral-100 border border-line text-xs font-semibold text-ink cursor-pointer">View / Download Offer Letter &rarr;</button></div>' : '') +
+                    (off.accepted
+                        ? '<div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 font-medium">Digitally Accepted by ' + escapeHtml(off.signature || e.fullName) + '</div>'
+                        : '<div class="space-y-3 pt-3 border-t border-line">' +
+                              '<label class="flex items-start gap-2 text-xs text-ink cursor-pointer"><input id="offerAcceptChk" type="checkbox" class="mt-0.5" /><span>I have reviewed and accept all terms of the Final Offer Letter.</span></label>' +
+                              '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5"><input id="offerSigInp" type="text" placeholder="Type Full Legal Name to Accept..." class="sm:col-span-8 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" /><button type="button" id="acceptOfferBtn" class="sm:col-span-4 py-2 px-4 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Accept Final Offer</button></div>' +
+                          '</div>') +
+                '</div>' +
+            '</div>';
+
+        var pdfBtn = document.getElementById('openOfferPdfBtn');
+        if (pdfBtn) pdfBtn.addEventListener('click', function () { window.open(pdfBtn.getAttribute('data-url'), '_blank', 'noopener,noreferrer'); });
+
+        var accBtn = document.getElementById('acceptOfferBtn');
+        if (accBtn) {
+            accBtn.addEventListener('click', function () {
+                if (!document.getElementById('offerAcceptChk').checked) return showToast('Check the acceptance box.');
+                var sig = document.getElementById('offerSigInp').value.trim();
+                if (!sig) return showToast('Enter your legal signature.');
+                var nextOffer = Object.assign({}, off, { accepted: true, signature: sig, acceptedAt: new Date().toISOString() });
+                saveEmployee({ offerData: nextOffer, submitStage: 's12_offer', activityAction: 'Accepted Final Offer', activityDetail: 'Signature: ' + sig }, 'Final Offer accepted!');
+            });
+        }
+    }
+
+    /* ---------------- TAB 10: HELP DESK ---------------- */
+    function renderSupportTab(el) {
+        var ticketsHtml = empTickets.length
+            ? empTickets.map(function (t) {
+                var canReply = t.status === 'open' || t.status === 'in_progress';
+                var msgs = Array.isArray(t.messages) ? t.messages : [];
+                return '<div class="e-card p-4 space-y-2.5">' +
+                    '<div class="flex items-center justify-between gap-2"><span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border border-line bg-canvas">' + escapeHtml(t.type) + '</span><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(t.status) + '">' + escapeHtml(t.status.replace('_', ' ')) + '</span></div>' +
+                    '<div class="text-xs font-semibold text-ink">' + escapeHtml(t.subject) + '</div>' +
+                    '<p class="text-xs text-muted whitespace-pre-wrap">' + escapeHtml(t.message) + '</p>' +
+                    (msgs.length ? '<div class="space-y-1.5 pt-2 border-t border-line">' + msgs.map(function (m) {
+                        var isAdm = m.senderRole === 'admin';
+                        return '<div class="p-2.5 rounded-lg border text-xs ' + (isAdm ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-canvas border-line') + '"><div class="text-[10px] font-semibold ' + (isAdm ? 'text-emerald-600' : 'text-ink') + '">' + escapeHtml(m.senderName) + '</div><div class="mt-0.5 text-ink">' + escapeHtml(m.message) + '</div></div>';
+                    }).join('') + '</div>' : '') +
+                    (canReply ? '<div class="flex gap-2 pt-1"><input id="etRep-' + t.id + '" type="text" placeholder="Reply..." class="flex-1 bg-canvas border border-line rounded-lg px-3 py-1.5 text-xs outline-none" /><button type="button" data-etid="' + t.id + '" class="emp-rep-btn px-3.5 py-1.5 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Send</button></div>' : '') +
+                '</div>';
+            }).join('')
+            : '<div class="e-card p-6 text-center text-xs text-muted">No support tickets yet.</div>';
+
+        el.innerHTML =
+            '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 anim-enter">' +
+                '<div class="lg:col-span-5 e-card p-5 space-y-3 h-fit">' +
+                    '<h2 class="text-sm font-bold text-ink">HR &amp; IT Help Desk</h2>' +
+                    '<select id="etType" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none"><option value="query">Query</option><option value="complaint">Complaint</option></select>' +
+                    '<input id="etSubj" type="text" placeholder="Subject..." class="w-full bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
+                    '<textarea id="etMsg" rows="3" placeholder="Describe your issue..." class="w-full bg-canvas border border-line rounded-lg p-3 text-xs outline-none"></textarea>' +
+                    '<button type="button" id="etSubmitBtn" class="w-full py-2.5 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Submit Ticket</button>' +
+                '</div>' +
+                '<div class="lg:col-span-7 space-y-3">' + ticketsHtml + '</div>' +
+            '</div>';
+
+        document.getElementById('etSubmitBtn').addEventListener('click', async function () {
+            var type = document.getElementById('etType').value;
+            var subject = document.getElementById('etSubj').value.trim();
+            var message = document.getElementById('etMsg').value.trim();
+            if (!subject || !message) return showToast('Enter subject and message.');
+            await apiJson('/api/emp/tickets', { method: 'POST', body: JSON.stringify({ empId: activeEmpId, type: type, subject: subject, message: message }) });
+            await refreshMe(false);
+            renderActiveTab();
+            playUiSound('send');
+            showToast('Ticket submitted.');
+        });
+
+        el.querySelectorAll('.emp-rep-btn').forEach(function (b) {
+            b.addEventListener('click', async function () {
+                var tid = b.getAttribute('data-etid');
+                var msg = document.getElementById('etRep-' + tid).value.trim();
+                if (!msg) return;
+                await apiJson('/api/emp/tickets/' + tid + '/reply', { method: 'POST', body: JSON.stringify({ empId: activeEmpId, message: msg }) });
+                await refreshMe(false);
+                renderActiveTab();
+                playUiSound('send');
+                showToast('Reply sent.');
+            });
+        });
+    }
+
+    /* ---------------- AUTH & BOOT ---------------- */
+    async function enterWorkspace(emp) {
+        activeEmpId = emp.empId;
+        empData = emp;
+        try { localStorage.setItem(SESSION_KEY, JSON.stringify({ empId: emp.empId })); } catch (e) {}
+        document.getElementById('empLoginScreen').style.display = 'none';
+        document.getElementById('empAppShell').style.display = 'flex';
+        await refreshMe(false);
+        switchTab('overview');
+        if (syncTimer) clearInterval(syncTimer);
+        syncTimer = setInterval(function () { refreshMe(true); }, 12000);
+    }
+
+    function signOut() {
+        activeEmpId = null;
+        empData = null;
+        if (syncTimer) clearInterval(syncTimer);
+        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+        document.getElementById('empAppShell').style.display = 'none';
+        document.getElementById('empLoginScreen').style.display = 'flex';
+    }
+
+    async function handleLogin() {
+        var empId = document.getElementById('empIdInput').value.trim();
+        var pwd = document.getElementById('empPassInput').value.trim();
+        var errBox = document.getElementById('empLoginErrorBox');
+        var errMsg = document.getElementById('empLoginErrorMsg');
+        if (!empId || !pwd) {
+            errBox.style.display = 'block';
+            errMsg.textContent = 'Enter both Employee ID and Password.';
+            playUiSound('error');
+            return;
+        }
+        errBox.style.display = 'none';
+        try {
+            var res = await apiJson('/api/emp/login', { method: 'POST', body: JSON.stringify({ empId: empId, password: pwd }) });
+            if (res.role === 'admin' && res.token) {
+                try { localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({ role: 'admin', token: res.token })); } catch (e) {}
+                window.location.href = '/hiring';
+                return;
+            }
+            if (res.role === 'employee' && res.employee) {
+                playUiSound('book');
+                await enterWorkspace(res.employee);
+            }
+        } catch (err) {
+            errBox.style.display = 'block';
+            errMsg.textContent = err.message || 'Sign-in failed.';
+            playUiSound('error');
+        }
+    }
+
+    async function boot() {
+        initTheme();
+        await loadConfig();
+
+        document.getElementById('empTogglePwdBtn').addEventListener('click', function () {
+            var inp = document.getElementById('empPassInput');
+            var show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            this.textContent = show ? 'Hide' : 'Show';
+        });
+        document.getElementById('empSignInBtn').addEventListener('click', handleLogin);
+        document.getElementById('empIdInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') handleLogin(); });
+        document.getElementById('empPassInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') handleLogin(); });
+        document.getElementById('empSignOutBtn').addEventListener('click', signOut);
+        document.getElementById('empMobileSignOutBtn').addEventListener('click', signOut);
+        document.getElementById('empManualSyncBtn').addEventListener('click', async function () { await refreshMe(false); renderActiveTab(); playUiSound('save'); showToast('Synced.'); });
+
+        document.querySelectorAll('.emp-nav-btn').forEach(function (b) {
+            b.addEventListener('click', function () { switchTab(b.getAttribute('data-etab')); });
+        });
+
+        document.getElementById('empForcedSubmitBtn').addEventListener('click', async function () {
+            if (!empAlerts.length || !activeEmpId) return;
+            var ans = document.getElementById('empForcedAnswer').value.trim();
+            if (!ans) return showToast('Please enter your response.');
+            await apiJson('/api/emp/alerts/' + empAlerts[0].id + '/respond', { method: 'POST', body: JSON.stringify({ empId: activeEmpId, answer: ans }) });
+            empAlerts.shift();
+            playUiSound('send');
+            showToast('Response submitted.');
+            showNextForcedAlert();
+        });
+
+        var cmdModal = document.getElementById('empCmdModal');
+        var openCmd = function () {
+            if (!empData) return;
+            cmdModal.style.display = 'flex';
+            var inp = document.getElementById('empCmdInput');
+            inp.value = '';
+            renderCmd('');
+            setTimeout(function () { inp.focus(); }, 30);
+        };
+        var renderCmd = function (q) {
+            var tabs = [
+                { id: 'overview', label: 'Overview (12-Stage Pipeline)' }, { id: 'kyc', label: 'Stage 01: Primary KYC' },
+                { id: 'bgv', label: 'Stages 02–03: BGV & References' }, { id: 'payroll', label: 'Stage 04: Payroll & Tax' },
+                { id: 'compliance', label: 'Stages 05–06: Legal & Policy Quiz' }, { id: 'it', label: 'Stages 07–08: IT & InfoSec Audit' },
+                { id: 'tasks', label: 'Stage 09: Pre-Joining Tasks' }, { id: 'orientation', label: 'Stage 10: Orientation Call' },
+                { id: 'offer', label: 'Stage 12: Final Offer Letter' }, { id: 'support', label: 'Help Desk' }
+            ].filter(function (x) { return !q || x.label.toLowerCase().indexOf(q.toLowerCase()) !== -1; });
+            var list = document.getElementById('empCmdList');
+            list.innerHTML = tabs.map(function (t) {
+                return '<button type="button" data-cid="' + t.id + '" class="ecmd-item w-full px-4 py-2.5 text-left text-xs font-medium text-ink hover:bg-canvas cursor-pointer">' + t.label + '</button>';
+            }).join('');
+            list.querySelectorAll('.ecmd-item').forEach(function (b) {
+                b.addEventListener('click', function () { cmdModal.style.display = 'none'; switchTab(b.getAttribute('data-cid')); });
+            });
+        };
+        document.getElementById('empCmdBtn').addEventListener('click', openCmd);
+        document.getElementById('empCmdCloseBtn').addEventListener('click', function () { cmdModal.style.display = 'none'; });
+        document.getElementById('empCmdInput').addEventListener('input', function (e) { renderCmd(e.target.value); });
+        document.addEventListener('keydown', function (e) {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+            if (e.key === 'Escape') cmdModal.style.display = 'none';
+        });
+
+        try {
+            var raw = localStorage.getItem(SESSION_KEY);
+            if (raw) {
+                var parsed = JSON.parse(raw);
+                if (parsed && parsed.empId) {
+                    var res = await apiJson('/api/emp/me/' + encodeURIComponent(parsed.empId));
+                    if (res && res.employee) await enterWorkspace(res.employee);
+                }
+            }
+        } catch (e) {}
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+})();
