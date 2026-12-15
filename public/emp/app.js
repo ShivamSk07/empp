@@ -119,10 +119,14 @@
 
     function initCustomCursor() {
         var cursor = document.getElementById('empCustomCursor');
-        if (!cursor) return;
+        var inner = document.getElementById('empCustomCursorInner');
+        if (!cursor || !inner) return;
         if (!window.matchMedia || !window.matchMedia('(pointer: fine) and (hover: hover)').matches) return;
         document.body.classList.add('custom-cursor-active');
         updateCursorSectionColor(activeTab);
+
+        var chameleonPalette = ['#6366F1', '#06B6D4', '#10B981', '#F59E0B', '#EC4899', '#8B5CF6', '#38BDF8', '#14B8A6'];
+        var clickFlashTimer = null;
 
         document.addEventListener('mousemove', function (e) {
             cursor.style.opacity = '1';
@@ -132,9 +136,38 @@
             var interEl = target && target.closest ? target.closest('button:not(:disabled), a, select:not(:disabled), input:not(:disabled), textarea:not(:disabled), [role="button"], .emp-jump-btn, .emp-nav-btn, .emp-sheet-nav, .cursor-pointer') : null;
             cursor.classList.toggle('is-locked', Boolean(lockedEl));
             cursor.classList.toggle('is-hover', Boolean(interEl && !lockedEl));
+
+            if (clickFlashTimer) return;
+            if (lockedEl) {
+                inner.style.color = '#EF4444';
+                return;
+            }
+            var jumpBtn = target && target.closest ? target.closest('.emp-jump-btn[data-jump-tab]') : null;
+            var navBtn = target && target.closest ? target.closest('.emp-nav-btn[data-etab], .emp-sheet-nav[data-etab]') : null;
+            var cardEl = target && target.closest ? target.closest('.e-card') : null;
+            if (navBtn) {
+                inner.style.color = SECTION_CURSOR_COLORS[navBtn.getAttribute('data-etab')] || '#6366F1';
+            } else if (jumpBtn) {
+                inner.style.color = SECTION_CURSOR_COLORS[jumpBtn.getAttribute('data-jump-tab')] || '#22D3EE';
+            } else if (target && target.closest && target.closest('.brand-grad')) {
+                inner.style.color = '#22D3EE';
+            } else if (target && target.closest && target.closest('input, textarea, select')) {
+                inner.style.color = '#38BDF8';
+            } else if (cardEl) {
+                var idx = Array.prototype.indexOf.call(document.querySelectorAll('.e-card'), cardEl);
+                inner.style.color = chameleonPalette[Math.abs(idx) % chameleonPalette.length];
+            } else {
+                inner.style.color = SECTION_CURSOR_COLORS[activeTab] || '#6366F1';
+            }
         }, { passive: true });
 
-        document.addEventListener('mousedown', function () { cursor.classList.add('is-down'); }, { passive: true });
+        document.addEventListener('mousedown', function () {
+            cursor.classList.add('is-down');
+            var randColor = chameleonPalette[Math.floor(Math.random() * chameleonPalette.length)];
+            inner.style.color = randColor;
+            if (clickFlashTimer) clearTimeout(clickFlashTimer);
+            clickFlashTimer = setTimeout(function () { clickFlashTimer = null; }, 320);
+        }, { passive: true });
         document.addEventListener('mouseup', function () { cursor.classList.remove('is-down'); }, { passive: true });
         document.addEventListener('mouseleave', function () { cursor.style.opacity = '0'; });
     }
@@ -317,23 +350,13 @@
     }
 
     function renderLockedGate(stageNum, stageTitle, reason) {
-        return '<div id="empLockedGateCard" data-locked="true" class="e-card p-4 sm:p-5 anim-enter max-w-xl mx-auto my-4 bg-[#161A26] border border-white/10">' +
-            '<div class="flex items-start gap-3.5">' +
-                '<div class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-amber-400 shrink-0">' +
-                    '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
-                '</div>' +
-                '<div class="min-w-0 flex-1 space-y-1">' +
-                    '<div class="flex flex-wrap items-center gap-2">' +
-                        '<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold uppercase tracking-wider text-amber-300">Stage ' + escapeHtml(stageNum) + ' Locked</span>' +
-                    '</div>' +
-                    '<h2 class="text-sm sm:text-base font-bold text-ink truncate">' + escapeHtml(stageTitle) + '</h2>' +
-                    '<p class="text-xs text-muted leading-relaxed">' + escapeHtml(reason) + '</p>' +
-                    '<div class="flex flex-wrap items-center gap-2 pt-2">' +
-                        '<button type="button" data-jump-tab="overview" class="emp-jump-btn px-3.5 py-1.5 rounded-full brand-grad text-[11px] font-semibold cursor-pointer">Overview &rarr;</button>' +
-                        '<button type="button" id="empLockedNudgeBtn" data-reason="' + escapeHtml(reason) + '" class="px-3.5 py-1.5 rounded-full bg-[#1E2333] hover:bg-[#272D40] border border-white/10 text-[11px] font-semibold text-ink cursor-pointer">Check Unlock Rule</button>' +
-                    '</div>' +
-                '</div>' +
+        return '<div id="empLockedGateCard" data-locked="true" class="e-card p-6 sm:p-7 text-center space-y-3 anim-enter max-w-lg mx-auto my-6">' +
+            '<div class="w-10 h-10 rounded-full bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-500 mx-auto">' +
+                '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
             '</div>' +
+            '<h2 class="text-base font-bold text-ink">' + escapeHtml(stageTitle) + '</h2>' +
+            '<p class="text-xs text-muted leading-relaxed">' + escapeHtml(reason) + '</p>' +
+            '<button type="button" data-jump-tab="overview" class="emp-jump-btn px-4 py-2 rounded-full brand-grad text-xs font-semibold cursor-pointer">Return to Overview</button>' +
         '</div>';
     }
 
@@ -605,14 +628,14 @@
                     (st.adminNote ? '<p class="text-xs text-amber-600 mt-1">' + escapeHtml(st.adminNote) + '</p>' : '') + '</div>' +
                 '</div>' +
 
-                '<div data-locked="' + (!kycUrl ? 'true' : 'false') + '" class="e-card p-4 sm:p-5 space-y-3.5 border-l-[3px] ' + (kycUrl ? 'border-l-[var(--brand)]' : 'border-l-amber-400/70 bg-[#161A26]') + '">' +
+                '<div data-locked="' + (!kycUrl ? 'true' : 'false') + '" class="e-card p-4 sm:p-5 space-y-3.5 border-l-[3px] border-l-[var(--brand)]">' +
                     '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
-                        '<div class="space-y-1"><div class="flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-ink">Step 1 of 2 &middot; Mandatory</span>' + (!kycUrl ? '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-400/25 text-amber-300">Locked &middot; Link Pending</span>' : '') + '<h2 class="text-sm font-bold text-ink">External KYC Verification</h2></div><p class="text-xs text-muted">' + (kycUrl ? 'Open the external verification portal, complete your check, and save the Reference ID below.' : 'Locked until Admin assigns your External KYC verification link.') + '</p></div>' +
-                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2.5 rounded-full brand-grad text-xs font-semibold cursor-pointer shrink-0">Open KYC Verification &rarr;</button>' : '<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-amber-300 font-semibold shrink-0 self-start sm:self-auto">Awaiting Admin Link</span>') +
+                        '<div class="space-y-1"><div class="flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-ink">Step 1 of 2 &middot; Mandatory</span><h2 class="text-sm font-bold text-ink">External KYC Verification</h2></div><p class="text-xs text-muted">Open the external verification portal, complete your check, and save the Reference ID below.</p></div>' +
+                        (kycUrl ? '<button type="button" id="openKycLinkBtn" data-url="' + escapeHtml(kycUrl) + '" class="px-4 py-2.5 rounded-full brand-grad text-xs font-semibold cursor-pointer shrink-0">Open KYC Verification &rarr;</button>' : '<span title="Locked" class="w-9 h-9 rounded-full bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-500 shrink-0 self-start sm:self-auto"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg></span>') +
                     '</div>' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-line ' + (!kycUrl ? 'opacity-60' : '') + '">' +
-                        '<input id="kycRefInput" type="text" ' + (!kycUrl ? 'disabled ' : '') + 'value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="' + (kycUrl ? 'Enter External KYC Reference ID / Completion Note...' : 'Locked until Admin assigns External KYC link...') + '" class="sm:col-span-8 bg-canvas border border-line rounded-xl px-3 py-2 text-xs outline-none" />' +
-                        '<button type="button" id="markKycSubBtn" ' + (!kycUrl ? 'disabled ' : '') + 'class="sm:col-span-4 py-2 px-4 rounded-xl bg-[#1A1E2B] hover:bg-[#23283A] border border-white/10 text-xs font-semibold text-ink ' + (!kycUrl ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer') + '">' + (!kycUrl ? 'Locked (Link Pending)' : (e.kycSubmitted ? 'Update External KYC ✓' : 'Save External KYC')) + '</button>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-line ' + (!kycUrl ? 'opacity-50' : '') + '">' +
+                        '<input id="kycRefInput" type="text" ' + (!kycUrl ? 'disabled ' : '') + 'value="' + escapeHtml(e.kycRefNote || '') + '" placeholder="Enter External KYC Reference ID / Completion Note..." class="sm:col-span-8 bg-canvas border border-line rounded-xl px-3 py-2 text-xs outline-none" />' +
+                        '<button type="button" id="markKycSubBtn" ' + (!kycUrl ? 'disabled ' : '') + 'class="sm:col-span-4 py-2 px-4 rounded-xl bg-[#1A1E2B] hover:bg-[#23283A] border border-white/10 text-xs font-semibold text-ink ' + (!kycUrl ? 'cursor-not-allowed' : 'cursor-pointer') + '">' + (e.kycSubmitted ? 'Update External KYC ✓' : 'Save External KYC') + '</button>' +
                     '</div>' +
                 '</div>' +
 
