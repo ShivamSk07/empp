@@ -420,13 +420,17 @@
     }
 
     function renderLockedGate(stageNum, stageTitle, reason) {
-        return '<div id="empLockedGateCard" data-locked="true" class="e-card p-6 sm:p-7 text-center space-y-3 anim-enter max-w-lg mx-auto my-6">' +
-            '<div class="w-10 h-10 rounded-full bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-500 mx-auto">' +
-                '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
+        return '<div id="empLockedGateCard" data-locked="true" class="anim-enter max-w-md mx-auto my-8 rounded-2xl bg-[#12141C] border border-white/[0.08] p-5 space-y-3.5 shadow-xl">' +
+            '<div class="flex items-center gap-3">' +
+                '<div class="w-8 h-8 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 shrink-0">' +
+                    '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
+                '</div>' +
+                '<div class="min-w-0 flex-1">' +
+                    '<h2 class="text-[14px] font-semibold tracking-[-0.015em] text-white truncate">' + escapeHtml(stageTitle) + '</h2>' +
+                '</div>' +
             '</div>' +
-            '<h2 class="text-base font-bold text-ink">' + escapeHtml(stageTitle) + '</h2>' +
-            '<p class="text-xs text-muted leading-relaxed">' + escapeHtml(reason) + '</p>' +
-            '<button type="button" data-jump-tab="overview" class="emp-jump-btn px-4 py-2 rounded-full brand-grad text-xs font-semibold cursor-pointer">Return to Overview</button>' +
+            '<p class="text-[12px] text-[#94A3B8] leading-relaxed border-t border-white/[0.07] pt-3">' + escapeHtml(reason) + '</p>' +
+            '<div class="flex justify-end pt-0.5"><button type="button" data-jump-tab="overview" class="emp-jump-btn px-3.5 py-1.5 rounded-full bg-white text-[#09090B] hover:bg-[#E4E4E7] text-[11px] font-semibold cursor-pointer">Overview &rarr;</button></div>' +
         '</div>';
     }
 
@@ -439,13 +443,17 @@
         var accessState = getAccessState(empData);
         if (accessState.restricted) {
             el.innerHTML =
-                '<div id="empLockedGateCard" data-locked="true" class="e-card p-6 sm:p-8 text-center space-y-3.5 anim-enter max-w-lg mx-auto my-10">' +
-                    '<div class="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-500 mx-auto">' +
-                        '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
+                '<div id="empLockedGateCard" data-locked="true" class="anim-enter max-w-md mx-auto my-10 rounded-2xl bg-[#12141C] border border-white/[0.08] p-5 sm:p-6 space-y-3.5 shadow-xl">' +
+                    '<div class="flex items-center justify-between gap-3">' +
+                        '<div class="flex items-center gap-2.5 min-w-0">' +
+                            '<span class="w-8 h-8 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 shrink-0">' +
+                                '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
+                            '</span>' +
+                            '<h1 class="text-[15px] font-semibold tracking-[-0.015em] text-white truncate">' + escapeHtml(accessState.title) + '</h1>' +
+                        '</div>' +
+                        '<span class="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.09] text-[10px] font-medium text-[#CBD5E1] shrink-0">' + escapeHtml(accessState.badge) + '</span>' +
                     '</div>' +
-                    '<div><span class="inline-block px-3 py-1 rounded-full bg-red-500/10 border border-red-500/25 text-[11px] font-semibold text-red-400">' + escapeHtml(accessState.badge) + '</span></div>' +
-                    '<h1 class="text-lg sm:text-xl font-bold text-ink">' + escapeHtml(accessState.title) + '</h1>' +
-                    '<div class="rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-xs sm:text-sm text-ink leading-relaxed">' + escapeHtml(accessState.message) + '</div>' +
+                    '<p class="text-[13px] text-[#94A3B8] leading-relaxed border-t border-white/[0.07] pt-3">' + escapeHtml(accessState.message) + '</p>' +
                 '</div>';
             _lockedSoundTimer = setTimeout(function () { playUiSound('aww'); }, 950);
             return;
