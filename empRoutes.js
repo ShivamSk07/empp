@@ -62,6 +62,33 @@ function createDefaultProvisioning() {
     };
 }
 
+function createDefaultAccessControls() {
+    return {
+        accountState: 'active',
+        lockReason: '',
+        readOnlyMode: false,
+        hiddenTabs: [],
+        holdBanner: { text: '', level: 'info' },
+        bypassStageGates: false,
+        accessExpiresAt: '',
+        forceLogoutAt: null
+    };
+}
+
+function checkEmployeeWriteAllowed(row) {
+    const ac = Object.assign(createDefaultAccessControls(), (row && row.access_controls) || {});
+    if (ac.accountState && ac.accountState !== 'active') {
+        return { allowed: false, message: ac.lockReason || 'Your profile or hiring pipeline is currently locked by Admin.' };
+    }
+    if (ac.accessExpiresAt && new Date(ac.accessExpiresAt).getTime() <= Date.now()) {
+        return { allowed: false, message: 'Your portal access window has expired.' };
+    }
+    if (ac.readOnlyMode) {
+        return { allowed: false, message: 'Profile is in Read-Only mode. Submissions are temporarily frozen by Admin.' };
+    }
+    return { allowed: true };
+}
+
 function mapEmployeeRow(row, includePassword) {
     const mapped = {
         empId: row.emp_id,
@@ -107,6 +134,7 @@ function mapEmployeeRow(row, includePassword) {
         orientationData: row.orientation_data || { status: 'none' },
         deferralRequest: row.deferral_request || { status: 'none' },
         offerData: row.offer_data || { issued: false, offerLetterUrl: '', accepted: false },
+        accessControls: Object.assign(createDefaultAccessControls(), row.access_controls || {}),
         adminRemarks: row.admin_remarks || '',
         lastUpdated: row.last_updated ? new Date(row.last_updated).toISOString() : null
     };
@@ -164,10 +192,12 @@ async function initEmpDb(pool) {
             orientation_data JSONB DEFAULT '{}'::jsonb,
             deferral_request JSONB DEFAULT '{}'::jsonb,
             offer_data JSONB DEFAULT '{}'::jsonb,
+            access_controls JSONB DEFAULT '{}'::jsonb,
             admin_remarks TEXT DEFAULT '',
             last_updated TIMESTAMPTZ DEFAULT NOW()
         );
     `);
+    await pool.query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS access_controls JSONB DEFAULT '{}'::jsonb;`);
 
     await pool.query(`
         CREATE TABLE IF NOT EXISTS emp_alerts (
@@ -406,6 +436,8 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
             const curRes = await pool.query('SELECT * FROM employees WHERE emp_id = $1', [empId]);
             if (curRes.rows.length === 0) return res.status(404).json({ error: 'Employee not found' });
             const cur = curRes.rows[0];
+            const writeCheck = checkEmployeeWriteAllowed(cur);
+            if (!writeCheck.allowed) return res.status(403).json({ error: 'ACCESS_RESTRICTED', message: writeCheck.message });
             const nextStages = Object.assign(createDefaultStageStatuses(), cur.stage_statuses || {});
             const nowIso = new Date().toISOString();
 
@@ -481,9 +513,11 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
             }
             const passed = quiz.length > 0 && correct === quiz.length;
 
-            const curRes = await pool.query('SELECT full_name, compliance_data, stage_statuses FROM employees WHERE emp_id = $1', [empId]);
+            const curRes = await pool.query('SELECT full_name, compliance_data, stage_statuses, access_controls FROM employees WHERE emp_id = $1', [empId]);
             if (curRes.rows.length === 0) return res.status(404).json({ error: 'Employee not found' });
             const cur = curRes.rows[0];
+            const writeCheck = checkEmployeeWriteAllowed(cur);
+            if (!writeCheck.allowed) return res.status(403).json({ error: 'ACCESS_RESTRICTED', message: writeCheck.message });
             const compData = Object.assign({}, cur.compliance_data || {}, {
                 quizScore: correct,
                 quizTotal: quiz.length,
@@ -511,9 +545,11 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
             const scheduledDate = String(req.body.scheduledDate || '').trim();
             const scheduledTime = String(req.body.scheduledTime || '').trim();
             if (!empId || !scheduledDate || !scheduledTime) return res.status(400).json({ error: 'empId, date, and time are required.' });
-            const curRes = await pool.query('SELECT full_name, orientation_data, stage_statuses FROM employees WHERE emp_id = $1', [empId]);
+            const curRes = await pool.query('SELECT full_name, orientation_data, stage_statuses, access_controls FROM employees WHERE emp_id = $1', [empId]);
             if (curRes.rows.length === 0) return res.status(404).json({ error: 'Employee not found' });
             const cur = curRes.rows[0];
+            const writeCheck = checkEmployeeWriteAllowed(cur);
+            if (!writeCheck.allowed) return res.status(403).json({ error: 'ACCESS_RESTRICTED', message: writeCheck.message });
             const orient = Object.assign({}, cur.orientation_data || {}, {
                 scheduledDate,
                 scheduledTime,
@@ -539,8 +575,10 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
             const requestedDate = String(req.body.requestedDate || '').trim();
             const reason = String(req.body.reason || '').trim();
             if (!requestedDate || !reason) return res.status(400).json({ error: 'Proposed date and reason are required.' });
-            const curRes = await pool.query('SELECT full_name FROM employees WHERE emp_id = $1', [empId]);
+            const curRes = await pool.query('SELECT full_name, access_controls FROM employees WHERE emp_id = $1', [empId]);
             if (curRes.rows.length === 0) return res.status(404).json({ error: 'Employee not found' });
+            const writeCheck = checkEmployeeWriteAllowed(curRes.rows[0]);
+            if (!writeCheck.allowed) return res.status(403).json({ error: 'ACCESS_RESTRICTED', message: writeCheck.message });
             const def = { requestedDate, reason, status: 'pending', adminNote: '', requestedAt: new Date().toISOString() };
             const updated = await pool.query(
                 `UPDATE employees SET deferral_request = $2::jsonb, last_updated = NOW() WHERE emp_id = $1 RETURNING *`,
@@ -790,6 +828,7 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
                     city = COALESCE($31, city),
                     kyc_submitted = COALESCE($32, kyc_submitted),
                     kyc_ref_note = COALESCE($33, kyc_ref_note),
+                    access_controls = COALESCE($34::jsonb, access_controls),
                     last_updated = NOW()
                 WHERE emp_id = $1
                 RETURNING *`,
@@ -826,7 +865,8 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
                     b.phone !== undefined ? b.phone : null,
                     b.city !== undefined ? b.city : null,
                     b.kycSubmitted !== undefined ? Boolean(b.kycSubmitted) : null,
-                    b.kycRefNote !== undefined ? b.kycRefNote : null
+                    b.kycRefNote !== undefined ? b.kycRefNote : null,
+                    b.accessControls ? JSON.stringify(b.accessControls) : null
                 ]
             );
             if (result.rows.length === 0) {

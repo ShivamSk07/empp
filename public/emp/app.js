@@ -205,10 +205,57 @@
         };
     }
 
+    function getAccessState(emp) {
+        var ac = (emp && emp.accessControls) || {};
+        var st = ac.accountState || 'active';
+        if (st === 'pipeline_closed') {
+            return { restricted: true, title: 'Hiring Pipeline Temporarily Closed', message: ac.lockReason || 'Your hiring pipeline is temporarily closed by the Administrator. Please check back later or contact HR.' };
+        }
+        if (st === 'profile_locked') {
+            return { restricted: true, title: 'Employee Profile Temporarily Locked', message: ac.lockReason || 'Your employee profile is temporarily locked by the Administrator.' };
+        }
+        if (st === 'profile_blocked') {
+            return { restricted: true, title: 'Employee Profile Blocked', message: ac.lockReason || 'Access to this employee profile has been blocked by the Administrator.' };
+        }
+        if (ac.accessExpiresAt && new Date(ac.accessExpiresAt).getTime() <= Date.now()) {
+            return { restricted: true, title: 'Portal Access Expired', message: ac.lockReason || 'Your portal access window has expired. Contact HR to extend access.' };
+        }
+        return { restricted: false, title: '', message: '' };
+    }
+
+    function applyAccessControlsUI() {
+        if (!empData) return;
+        var ac = empData.accessControls || {};
+        var state = getAccessState(empData);
+        var hidden = Array.isArray(ac.hiddenTabs) ? ac.hiddenTabs : [];
+        var topNav = document.getElementById('empTopNav');
+        var cmdBtn = document.getElementById('empCmdBtn');
+        var mobDock = document.getElementById('empMobileDock');
+
+        if (state.restricted) {
+            if (topNav) topNav.style.display = 'none';
+            if (cmdBtn) cmdBtn.style.display = 'none';
+            if (mobDock) mobDock.style.display = 'none';
+        } else {
+            if (topNav) topNav.style.display = '';
+            if (cmdBtn) cmdBtn.style.display = '';
+            if (mobDock) mobDock.style.display = '';
+            document.querySelectorAll('.emp-nav-btn[data-etab], .emp-sheet-nav[data-etab]').forEach(function (b) {
+                var t = b.getAttribute('data-etab');
+                b.style.display = hidden.indexOf(t) !== -1 ? 'none' : '';
+            });
+            if (hidden.indexOf(activeTab) !== -1) {
+                activeTab = 'overview';
+            }
+        }
+    }
+
     function getStageAccess(emp, stageKey) {
+        var ac = (emp && emp.accessControls) || {};
         var stMap = emp.stageStatuses || {};
         var cur = stMap[stageKey] || { status: 'pending', locked: false, skipped: false };
         if (cur.locked) return { allowed: false, reason: 'Locked by Administrator.' };
+        if (ac.bypassStageGates) return { allowed: true, reason: '' };
         if (stageKey === 's12_offer') {
             var prereqDone = stageDefs.slice(0, 11).every(function (sd) {
                 var s = (stMap[sd.key] && stMap[sd.key].status) || 'pending';
@@ -247,24 +294,16 @@
         setTxt('empAppBadge', empConfig.portalTitle);
         var bar = document.getElementById('empAnnouncementBar');
         if (bar) {
-            if (empConfig.announcementBanner && empConfig.announcementBanner.trim()) {
-                bar.textContent = empConfig.announcementBanner.trim();
-                bar.classList.remove('hidden');
-            } else if (sub === 'exams') {
-            var examList = Array.isArray(b.examDates) ? b.examDates : [];
-            subHtml =
-                '<div class="space-y-3">' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
-                        '<input id="exDateInp" type="date" class="sm:col-span-3 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<input id="exSubjInp" type="text" placeholder="Exam Subject / Paper Name" class="sm:col-span-5 bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none" />' +
-                        '<select id="exModeInp" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-2 py-1.5 text-xs outline-none"><option value="Offline">Offline</option><option value="Online">Online</option><option value="Viva">Viva</option></select>' +
-                        '<button type="button" id="addExamBtn" class="sm:col-span-2 py-1.5 px-3 rounded-lg brand-grad text-xs font-semibold cursor-pointer">Add Exam</button>' +
-                    '</div>' +
-                    (examList.length ? '<div class="divide-y divide-line border border-line rounded-xl overflow-hidden">' + examList.map(function (ex, xi) {
-                        return '<div class="p-3 bg-canvas flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(ex.date) + '</strong> &middot; ' + escapeHtml(ex.subject) + ' <span class="text-muted">(' + escapeHtml(ex.mode) + ')</span></div><button type="button" data-del-ex="' + xi + '" class="del-exam-btn text-red-600 text-[11px] cursor-pointer">Remove</button></div>';
-                    }).join('') + '</div>' : '<div class="p-4 text-center text-xs text-muted border border-line rounded-xl bg-canvas">No upcoming exam dates added.</div>') +
-                '</div>';
-        } else {
+            var ac = (empData && empData.accessControls) || {};
+            var hb = ac.holdBanner || {};
+            var bannerText = (hb.text && hb.text.trim()) || (empConfig.announcementBanner && empConfig.announcementBanner.trim()) || '';
+            if (bannerText) {
+                bar.textContent = bannerText;
+                bar.classList.remove('hidden', 'bg-ink', 'bg-amber-600', 'bg-red-600');
+                if (hb.text && hb.text.trim() && hb.level === 'critical') bar.classList.add('bg-red-600');
+                else if (hb.text && hb.text.trim() && hb.level === 'warning') bar.classList.add('bg-amber-600');
+                else bar.classList.add('bg-ink');
+            } else {
                 bar.textContent = '';
                 bar.classList.add('hidden');
             }
@@ -292,6 +331,18 @@
                 empAlerts = meRes.alerts || [];
                 empTickets = meRes.tickets || [];
                 empLogs = meRes.logs || [];
+                try {
+                    var sess = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+                    var flAt = empData.accessControls && empData.accessControls.forceLogoutAt;
+                    if (flAt && sess.loginAt && new Date(flAt).getTime() > Number(sess.loginAt)) {
+                        signOut();
+                        playUiSound('error');
+                        showToast('Session ended by Administrator.');
+                        return;
+                    }
+                } catch (errS) {}
+                applyBranding();
+                applyAccessControlsUI();
                 var hdr = document.getElementById('empHeaderName');
                 if (hdr) hdr.textContent = empData.fullName + ' · ' + empData.empId;
                 showNextForcedAlert();
@@ -364,6 +415,25 @@
         var el = document.getElementById('empMainContent');
         if (!el || !empData) return;
         if (_lockedSoundTimer) { clearTimeout(_lockedSoundTimer); _lockedSoundTimer = null; }
+        applyAccessControlsUI();
+
+        var accessState = getAccessState(empData);
+        if (accessState.restricted) {
+            el.innerHTML =
+                '<div id="empLockedGateCard" data-locked="true" class="e-card p-6 sm:p-8 text-center space-y-3.5 anim-enter max-w-lg mx-auto my-10">' +
+                    '<div class="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-500 mx-auto">' +
+                        '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
+                    '</div>' +
+                    '<h1 class="text-lg sm:text-xl font-bold text-ink">' + escapeHtml(accessState.title) + '</h1>' +
+                    '<p class="text-xs sm:text-sm text-muted leading-relaxed">' + escapeHtml(accessState.message) + '</p>' +
+                    '<div class="pt-2"><button type="button" id="empRestrictedSyncBtn" class="px-4 py-2 rounded-full bg-[#1A1E2B] hover:bg-[#23283A] border border-white/10 text-xs font-semibold text-ink cursor-pointer">Check Status Again</button></div>' +
+                '</div>';
+            var rBtn = document.getElementById('empRestrictedSyncBtn');
+            if (rBtn) rBtn.addEventListener('click', async function () { await refreshMe(false); renderActiveTab(); });
+            _lockedSoundTimer = setTimeout(function () { playUiSound('aww'); }, 950);
+            return;
+        }
+
         if (activeTab === 'overview') renderOverview(el);
         else if (activeTab === 'kyc') renderKycTab(el);
         else if (activeTab === 'bgv') renderBgvTab(el);
@@ -374,6 +444,19 @@
         else if (activeTab === 'orientation') renderOrientationTab(el);
         else if (activeTab === 'offer') renderOfferTab(el);
         else if (activeTab === 'support') renderSupportTab(el);
+
+        var ac = empData.accessControls || {};
+        if (ac.readOnlyMode) {
+            var roBar = document.createElement('div');
+            roBar.className = 'mb-4 px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs font-semibold text-amber-300 flex items-center justify-between gap-2';
+            roBar.innerHTML = '<span>Read-Only Mode Active — Profile edits and submissions are temporarily frozen by Admin.</span>';
+            el.prepend(roBar);
+            el.querySelectorAll('input, textarea, select').forEach(function (inp) { inp.disabled = true; });
+            el.querySelectorAll('button').forEach(function (btn) {
+                var keep = btn.classList.contains('emp-jump-btn') || btn.classList.contains('kyc-sub-btn') || btn.classList.contains('bgv-sub-btn') || btn.classList.contains('comp-sub-btn') || btn.classList.contains('it-sub-btn');
+                if (!keep) { btn.disabled = true; btn.classList.add('opacity-50'); }
+            });
+        }
 
         el.querySelectorAll('.emp-jump-btn').forEach(function (b) {
             b.addEventListener('click', function () { switchTab(b.getAttribute('data-jump-tab')); });
@@ -1350,10 +1433,15 @@
     async function enterWorkspace(emp) {
         activeEmpId = emp.empId;
         empData = emp;
-        try { localStorage.setItem(SESSION_KEY, JSON.stringify({ empId: emp.empId })); } catch (e) {}
+        try {
+            var prev = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+            var loginAt = prev.empId === emp.empId && prev.loginAt ? prev.loginAt : Date.now();
+            localStorage.setItem(SESSION_KEY, JSON.stringify({ empId: emp.empId, loginAt: loginAt }));
+        } catch (e) {}
         document.getElementById('empLoginScreen').style.display = 'none';
         document.getElementById('empAppShell').style.display = 'flex';
         await refreshMe(false);
+        if (!activeEmpId) return;
         switchTab('overview');
         if (syncTimer) clearInterval(syncTimer);
         syncTimer = setInterval(function () { refreshMe(true); }, 12000);
@@ -1459,7 +1547,7 @@
 
         var cmdModal = document.getElementById('empCmdModal');
         var openCmd = function () {
-            if (!empData) return;
+            if (!empData || getAccessState(empData).restricted) return;
             cmdModal.style.display = 'flex';
             var inp = document.getElementById('empCmdInput');
             inp.value = '';
@@ -1467,13 +1555,14 @@
             setTimeout(function () { inp.focus(); }, 30);
         };
         var renderCmd = function (q) {
+            var hidden = (empData && empData.accessControls && Array.isArray(empData.accessControls.hiddenTabs)) ? empData.accessControls.hiddenTabs : [];
             var tabs = [
                 { id: 'overview', label: 'Overview (12-Stage Pipeline)' }, { id: 'kyc', label: 'Stage 01: Primary KYC' },
                 { id: 'bgv', label: 'Stages 02–03: BGV & References' }, { id: 'payroll', label: 'Stage 04: Payroll & Tax' },
                 { id: 'compliance', label: 'Stages 05–06: Legal & Policy Quiz' }, { id: 'it', label: 'Stages 07–08: IT & InfoSec Audit' },
                 { id: 'tasks', label: 'Stage 09: Pre-Joining Tasks' }, { id: 'orientation', label: 'Stage 10: Orientation Call' },
                 { id: 'offer', label: 'Stage 12: Final Offer Letter' }, { id: 'support', label: 'Help Desk' }
-            ].filter(function (x) { return !q || x.label.toLowerCase().indexOf(q.toLowerCase()) !== -1; });
+            ].filter(function (x) { return hidden.indexOf(x.id) === -1 && (!q || x.label.toLowerCase().indexOf(q.toLowerCase()) !== -1); });
             var list = document.getElementById('empCmdList');
             list.innerHTML = tabs.map(function (t) {
                 return '<button type="button" data-cid="' + t.id + '" class="ecmd-item w-full px-4 py-2.5 text-left text-xs font-medium text-ink hover:bg-canvas cursor-pointer">' + t.label + '</button>';

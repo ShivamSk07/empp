@@ -58,6 +58,9 @@
                 var orient = e.orientationData || {};
                 var def = e.deferralRequest || {};
                 var off = e.offerData || {};
+                var ac = e.accessControls || {};
+                var acBanner = ac.holdBanner || {};
+                var acHidden = Array.isArray(ac.hiddenTabs) ? ac.hiddenTabs : [];
                 var tasks = Array.isArray(e.tasksData) ? e.tasksData : [];
                 var doneCount = stageDefs.filter(function (sd) {
                     var s = (stMap[sd.key] && stMap[sd.key].status) || 'pending';
@@ -178,6 +181,42 @@
                             '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded bg-surface border border-line">' +
                                 '<label class="sm:col-span-3 inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer"><input id="eOffIss-' + escapeHtml(e.empId) + '" type="checkbox"' + (off.issued ? ' checked' : '') + ' /><span>Issue Final Offer</span></label>' +
                                 '<input id="eOffUrl-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(off.offerLetterUrl || '') + '" placeholder="Offer Letter PDF/Doc URL..." class="sm:col-span-9 bg-canvas border border-line rounded px-2.5 py-1 text-xs" />' +
+                            '</div>' +
+                        '</div>' +
+                    '</details>' +
+
+                    '<details class="rounded-lg bg-canvas border border-line p-3">' +
+                        '<summary class="text-xs font-semibold text-ink cursor-pointer flex items-center justify-between gap-2"><span>Access, Lock &amp; Visibility Controls (6 Power Switches)</span>' + (ac.accountState && ac.accountState !== 'active' ? '<span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 text-[10px] font-bold">' + escapeHtml(ac.accountState) + '</span>' : (ac.readOnlyMode ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[10px] font-bold">read-only</span>' : '')) + '</summary>' +
+                        '<div class="pt-3 space-y-3">' +
+                            '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded bg-surface border border-line">' +
+                                '<div class="sm:col-span-4"><label class="block text-[10px] text-muted mb-1">1. Pipeline / Profile Access State</label><select id="eAcState-' + escapeHtml(e.empId) + '" class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs">' +
+                                    [
+                                        { v: 'active', l: 'Active (Normal Access)' },
+                                        { v: 'pipeline_closed', l: 'Hiring Pipeline Temporarily Closed' },
+                                        { v: 'profile_locked', l: 'Employee Profile Temporarily Locked' },
+                                        { v: 'profile_blocked', l: 'Employee Profile Blocked' }
+                                    ].map(function (o) { return '<option value="' + o.v + '"' + ((ac.accountState || 'active') === o.v ? ' selected' : '') + '>' + o.l + '</option>'; }).join('') +
+                                '</select></div>' +
+                                '<div class="sm:col-span-8"><label class="block text-[10px] text-muted mb-1">Custom Lock / Closed Message (Shown on /emp)</label><input id="eAcReason-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(ac.lockReason || '') + '" placeholder="e.g. Hiring pipeline paused until Monday or contact HR..." class="w-full bg-canvas border border-line rounded px-2.5 py-1 text-xs" /></div>' +
+                            '</div>' +
+                            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2.5 rounded bg-surface border border-line text-xs">' +
+                                '<label class="inline-flex items-center gap-2 font-medium text-ink cursor-pointer"><input id="eAcReadOnly-' + escapeHtml(e.empId) + '" type="checkbox"' + (ac.readOnlyMode ? ' checked' : '') + ' /><span>2. Freeze Edits (Read-Only Mode)</span></label>' +
+                                '<label class="inline-flex items-center gap-2 font-medium text-ink cursor-pointer"><input id="eAcBypass-' + escapeHtml(e.empId) + '" type="checkbox"' + (ac.bypassStageGates ? ' checked' : '') + ' /><span>3. Bypass Sequential Stage Gates</span></label>' +
+                                '<div class="flex items-center gap-2"><input id="eAcExpires-' + escapeHtml(e.empId) + '" type="datetime-local" title="4. Portal Access Expiry" value="' + escapeHtml(ac.accessExpiresAt || '') + '" class="flex-1 bg-canvas border border-line rounded px-2 py-1 text-[11px]" /><button type="button" data-emp-id="' + escapeHtml(e.empId) + '" class="eadm-force-logout-btn px-2.5 py-1 rounded bg-red-500/10 border border-red-500/30 text-[10px] font-semibold text-red-500 cursor-pointer shrink-0">Force Logout</button></div>' +
+                            '</div>' +
+                            '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded bg-surface border border-line">' +
+                                '<div class="sm:col-span-3"><label class="block text-[10px] text-muted mb-1">5. Priority Hold Banner Level</label><select id="eAcBannerLevel-' + escapeHtml(e.empId) + '" class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs">' +
+                                    ['info', 'warning', 'critical'].map(function (lv) { return '<option value="' + lv + '"' + ((acBanner.level || 'info') === lv ? ' selected' : '') + '>' + lv + '</option>'; }).join('') +
+                                '</select></div>' +
+                                '<div class="sm:col-span-9"><label class="block text-[10px] text-muted mb-1">Hold / Maintenance Banner Text (Leave blank to hide)</label><input id="eAcBannerText-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(acBanner.text || '') + '" placeholder="e.g. Joining On Hold — Document Audit in Progress..." class="w-full bg-canvas border border-line rounded px-2.5 py-1 text-xs" /></div>' +
+                            '</div>' +
+                            '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
+                                '<div class="text-[10px] font-semibold text-muted uppercase tracking-wider">6. Hide Specific Tabs from Employee</div>' +
+                                '<div class="flex flex-wrap gap-3 text-xs">' +
+                                    ['kyc', 'bgv', 'payroll', 'compliance', 'it', 'tasks', 'orientation', 'offer', 'support'].map(function (tk) {
+                                        return '<label class="inline-flex items-center gap-1.5 cursor-pointer text-ink"><input type="checkbox" data-emp-id="' + escapeHtml(e.empId) + '" value="' + tk + '" class="eadm-hide-tab"' + (acHidden.indexOf(tk) !== -1 ? ' checked' : '') + ' /><span>' + tk + '</span></label>';
+                                    }).join('') +
+                                '</div>' +
                             '</div>' +
                         '</div>' +
                     '</details>' +
@@ -358,6 +397,24 @@
                     ifsc: document.getElementById('eInspIfsc-' + id).value.trim().toUpperCase(),
                     upiId: document.getElementById('eInspUpi-' + id).value.trim()
                 });
+                var hiddenTabs = [];
+                container.querySelectorAll('.eadm-hide-tab[data-emp-id="' + id + '"]:checked').forEach(function (chk) {
+                    hiddenTabs.push(chk.value);
+                });
+                var prevAc = empObj.accessControls || {};
+                var nextAccess = {
+                    accountState: document.getElementById('eAcState-' + id).value,
+                    lockReason: document.getElementById('eAcReason-' + id).value.trim(),
+                    readOnlyMode: document.getElementById('eAcReadOnly-' + id).checked,
+                    bypassStageGates: document.getElementById('eAcBypass-' + id).checked,
+                    accessExpiresAt: document.getElementById('eAcExpires-' + id).value,
+                    holdBanner: {
+                        level: document.getElementById('eAcBannerLevel-' + id).value,
+                        text: document.getElementById('eAcBannerText-' + id).value.trim()
+                    },
+                    hiddenTabs: hiddenTabs,
+                    forceLogoutAt: prevAc.forceLogoutAt || null
+                };
 
                 var payload = {
                     newEmpId: document.getElementById('eId-' + id).value.trim(),
@@ -378,12 +435,29 @@
                     orientationData: nextOrient,
                     deferralRequest: nextDef,
                     offerData: nextOffer,
+                    accessControls: nextAccess,
                     adminRemarks: document.getElementById('eRem-' + id).value.trim(),
                     adminAction: 'Updated Employee ' + id
                 };
                 await apiJson('/api/admin/emp/employees/' + encodeURIComponent(id), { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
                 if (playSound) playSound('save');
                 showToast('Saved ' + payload.newEmpId);
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        });
+
+        container.querySelectorAll('.eadm-force-logout-btn').forEach(function (b) {
+            b.addEventListener('click', async function () {
+                var id = b.getAttribute('data-emp-id');
+                var empObj = emps.find(function (x) { return x.empId === id; }) || {};
+                var nextAc = Object.assign({}, empObj.accessControls || {}, { forceLogoutAt: new Date().toISOString() });
+                await apiJson('/api/admin/emp/employees/' + encodeURIComponent(id), {
+                    method: 'PUT',
+                    headers: { 'x-admin-token': adminToken },
+                    body: JSON.stringify({ accessControls: nextAc, adminAction: 'Forced Employee Logout', adminDetail: 'Invalidated active /emp session' })
+                });
+                if (playSound) playSound('save');
+                showToast('Session invalidated for ' + id);
                 window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
             });
         });
