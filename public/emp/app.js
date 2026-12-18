@@ -415,7 +415,7 @@
         document.querySelectorAll('.emp-nav-btn').forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-etab') === tab);
         });
-        window.scrollTo({ top: 0, behavior: 'instant' });
+        window.scrollTo(0, 0);
         renderActiveTab();
     }
 
