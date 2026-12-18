@@ -209,18 +209,18 @@
         var ac = (emp && emp.accessControls) || {};
         var st = ac.accountState || 'active';
         if (st === 'pipeline_closed') {
-            return { restricted: true, title: 'Hiring Pipeline Temporarily Closed', message: ac.lockReason || 'Your hiring pipeline is temporarily closed by the Administrator. Please check back later or contact HR.' };
+            return { restricted: true, badge: 'Pipeline Closed', title: 'Hiring Pipeline Temporarily Closed', message: ac.lockReason || 'Your hiring pipeline is temporarily closed by the Administrator. Please check back later or contact HR.' };
         }
         if (st === 'profile_locked') {
-            return { restricted: true, title: 'Employee Profile Temporarily Locked', message: ac.lockReason || 'Your employee profile is temporarily locked by the Administrator.' };
+            return { restricted: true, badge: 'Profile Locked', title: 'Employee Profile Temporarily Locked', message: ac.lockReason || 'Your employee profile is temporarily locked by the Administrator.' };
         }
         if (st === 'profile_blocked') {
-            return { restricted: true, title: 'Employee Profile Blocked', message: ac.lockReason || 'Access to this employee profile has been blocked by the Administrator.' };
+            return { restricted: true, badge: 'Profile Blocked', title: 'Employee Profile Blocked', message: ac.lockReason || 'Access to this employee profile has been blocked by the Administrator.' };
         }
         if (ac.accessExpiresAt && new Date(ac.accessExpiresAt).getTime() <= Date.now()) {
-            return { restricted: true, title: 'Portal Access Expired', message: ac.lockReason || 'Your portal access window has expired. Contact HR to extend access.' };
+            return { restricted: true, badge: 'Access Expired', title: 'Portal Access Expired', message: ac.lockReason || 'Your portal access window has expired. Contact HR to extend access.' };
         }
-        return { restricted: false, title: '', message: '' };
+        return { restricted: false, badge: 'Active', title: '', message: '' };
     }
 
     function applyAccessControlsUI() {
@@ -231,17 +231,27 @@
         var topNav = document.getElementById('empTopNav');
         var cmdBtn = document.getElementById('empCmdBtn');
         var mobDock = document.getElementById('empMobileDock');
+        var mobMenuBtn = document.getElementById('empMobileMenuBtn');
 
         if (state.restricted) {
-            if (topNav) topNav.style.display = 'none';
-            if (cmdBtn) cmdBtn.style.display = 'none';
-            if (mobDock) mobDock.style.display = 'none';
+            activeTab = 'overview';
+            if (topNav) { topNav.style.display = ''; topNav.style.pointerEvents = 'none'; topNav.style.opacity = '0.45'; }
+            if (cmdBtn) { cmdBtn.style.display = ''; cmdBtn.disabled = true; cmdBtn.style.pointerEvents = 'none'; cmdBtn.style.opacity = '0.45'; }
+            if (mobDock) { mobDock.style.display = ''; mobDock.style.pointerEvents = 'none'; mobDock.style.opacity = '0.45'; }
+            if (mobMenuBtn) { mobMenuBtn.disabled = true; }
+            document.querySelectorAll('.emp-nav-btn[data-etab]').forEach(function (b) {
+                b.style.display = '';
+                b.disabled = true;
+                b.classList.toggle('active', b.getAttribute('data-etab') === 'overview');
+            });
         } else {
-            if (topNav) topNav.style.display = '';
-            if (cmdBtn) cmdBtn.style.display = '';
-            if (mobDock) mobDock.style.display = '';
+            if (topNav) { topNav.style.display = ''; topNav.style.pointerEvents = ''; topNav.style.opacity = ''; }
+            if (cmdBtn) { cmdBtn.style.display = ''; cmdBtn.disabled = false; cmdBtn.style.pointerEvents = ''; cmdBtn.style.opacity = ''; }
+            if (mobDock) { mobDock.style.display = ''; mobDock.style.pointerEvents = ''; mobDock.style.opacity = ''; }
+            if (mobMenuBtn) { mobMenuBtn.disabled = false; }
             document.querySelectorAll('.emp-nav-btn[data-etab], .emp-sheet-nav[data-etab]').forEach(function (b) {
                 var t = b.getAttribute('data-etab');
+                b.disabled = false;
                 b.style.display = hidden.indexOf(t) !== -1 ? 'none' : '';
             });
             if (hidden.indexOf(activeTab) !== -1) {
@@ -360,7 +370,10 @@
     function showNextForcedAlert() {
         var modal = document.getElementById('empForcedModal');
         if (!modal) return;
-        if (!empAlerts.length) { modal.style.display = 'none'; return; }
+        if ((empData && getAccessState(empData).restricted) || !empAlerts.length) {
+            modal.style.display = 'none';
+            return;
+        }
         var wasHidden = modal.style.display === 'none' || !modal.style.display;
         var a = empAlerts[0];
         document.getElementById('empForcedSender').textContent = 'Message from ' + (a.senderName || 'Reporting Manager');
@@ -390,6 +403,10 @@
     }
 
     function switchTab(tab) {
+        if (empData && getAccessState(empData).restricted) {
+            activeTab = 'overview';
+            return;
+        }
         if (activeTab !== tab) playUiSound('tab');
         activeTab = tab;
         updateCursorSectionColor(tab);
@@ -424,12 +441,10 @@
                     '<div class="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-500 mx-auto">' +
                         '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
                     '</div>' +
+                    '<div><span class="inline-block px-3 py-1 rounded-full bg-red-500/10 border border-red-500/25 text-[11px] font-semibold text-red-400">' + escapeHtml(accessState.badge) + '</span></div>' +
                     '<h1 class="text-lg sm:text-xl font-bold text-ink">' + escapeHtml(accessState.title) + '</h1>' +
                     '<p class="text-xs sm:text-sm text-muted leading-relaxed">' + escapeHtml(accessState.message) + '</p>' +
-                    '<div class="pt-2"><button type="button" id="empRestrictedSyncBtn" class="px-4 py-2 rounded-full bg-[#1A1E2B] hover:bg-[#23283A] border border-white/10 text-xs font-semibold text-ink cursor-pointer">Check Status Again</button></div>' +
                 '</div>';
-            var rBtn = document.getElementById('empRestrictedSyncBtn');
-            if (rBtn) rBtn.addEventListener('click', async function () { await refreshMe(false); renderActiveTab(); });
             _lockedSoundTimer = setTimeout(function () { playUiSound('aww'); }, 950);
             return;
         }
