@@ -208,17 +208,18 @@
     function getAccessState(emp) {
         var ac = (emp && emp.accessControls) || {};
         var st = ac.accountState || 'active';
+        var customMsg = (ac.lockReason && ac.lockReason.trim()) || (ac.holdBanner && ac.holdBanner.text && ac.holdBanner.text.trim()) || (emp && emp.adminRemarks && emp.adminRemarks.trim()) || '';
         if (st === 'pipeline_closed') {
-            return { restricted: true, badge: 'Pipeline Closed', title: 'Hiring Pipeline Temporarily Closed', message: ac.lockReason || 'Your hiring pipeline is temporarily closed by the Administrator. Please check back later or contact HR.' };
+            return { restricted: true, badge: 'Pipeline Closed', title: 'Hiring Pipeline Temporarily Closed', message: customMsg || 'Your hiring pipeline is temporarily closed by the Administrator. Please check back later or contact HR.' };
         }
         if (st === 'profile_locked') {
-            return { restricted: true, badge: 'Profile Locked', title: 'Employee Profile Temporarily Locked', message: ac.lockReason || 'Your employee profile is temporarily locked by the Administrator.' };
+            return { restricted: true, badge: 'Profile Locked', title: 'Employee Profile Temporarily Locked', message: customMsg || 'Your employee profile is temporarily locked by the Administrator.' };
         }
         if (st === 'profile_blocked') {
-            return { restricted: true, badge: 'Profile Blocked', title: 'Employee Profile Blocked', message: ac.lockReason || 'Access to this employee profile has been blocked by the Administrator.' };
+            return { restricted: true, badge: 'Profile Blocked', title: 'Employee Profile Blocked', message: customMsg || 'Access to this employee profile has been blocked by the Administrator.' };
         }
         if (ac.accessExpiresAt && new Date(ac.accessExpiresAt).getTime() <= Date.now()) {
-            return { restricted: true, badge: 'Access Expired', title: 'Portal Access Expired', message: ac.lockReason || 'Your portal access window has expired. Contact HR to extend access.' };
+            return { restricted: true, badge: 'Access Expired', title: 'Portal Access Expired', message: customMsg || 'Your portal access window has expired. Contact HR to extend access.' };
         }
         return { restricted: false, badge: 'Active', title: '', message: '' };
     }
@@ -443,7 +444,7 @@
                     '</div>' +
                     '<div><span class="inline-block px-3 py-1 rounded-full bg-red-500/10 border border-red-500/25 text-[11px] font-semibold text-red-400">' + escapeHtml(accessState.badge) + '</span></div>' +
                     '<h1 class="text-lg sm:text-xl font-bold text-ink">' + escapeHtml(accessState.title) + '</h1>' +
-                    '<p class="text-xs sm:text-sm text-muted leading-relaxed">' + escapeHtml(accessState.message) + '</p>' +
+                    '<div class="rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-xs sm:text-sm text-ink leading-relaxed">' + escapeHtml(accessState.message) + '</div>' +
                 '</div>';
             _lockedSoundTimer = setTimeout(function () { playUiSound('aww'); }, 950);
             return;
