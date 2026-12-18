@@ -406,6 +406,7 @@
     function switchTab(tab) {
         if (empData && getAccessState(empData).restricted) {
             activeTab = 'overview';
+            renderActiveTab();
             return;
         }
         if (activeTab !== tab) playUiSound('tab');
