@@ -24,6 +24,7 @@
     var _audioCtx = null;
     var SECTION_CURSOR_COLORS = {
         overview: '#6366F1',
+        erp: '#14B8A6',
         profile: '#818CF8',
         kyc: '#06B6D4',
         bgv: '#8B5CF6',
@@ -321,18 +322,18 @@
                 var empMode = isEmployeePortalMode(empData);
                 var hideForMode = false;
                 if (b.closest('#empTopNav')) {
-                    hideForMode = empMode ? (t === 'kyc' || t === 'bgv') : (t === 'profile' || t === 'payroll');
+                    hideForMode = empMode ? (t === 'kyc' || t === 'bgv') : (t === 'profile' || t === 'payroll' || t === 'erp');
                 } else if (b.closest('#empMobileDock')) {
                     hideForMode = empMode ? (t === 'kyc') : (t === 'profile');
                 } else if (b.closest('#empMobileSheet')) {
-                    hideForMode = !empMode && t === 'profile';
+                    hideForMode = !empMode && (t === 'profile' || t === 'erp');
                 }
                 b.disabled = false;
                 b.classList.remove('hidden');
                 b.style.display = (hidden.indexOf(t) !== -1 || hideForMode) ? 'none' : '';
             });
             var topNavLabels = isEmployeePortalMode(empData)
-                ? { overview: 'Workspace', profile: 'My Profile', tasks: 'My Tasks', payroll: 'Payroll', offer: 'Offer & Docs', support: 'Help Desk' }
+                ? { overview: 'Workspace', erp: 'ERP Desk', profile: 'My Profile', tasks: 'My Tasks', payroll: 'Payroll', offer: 'Offer & Docs', support: 'Help Desk' }
                 : { overview: 'Overview', kyc: 'KYC', bgv: 'BGV', tasks: 'Tasks', offer: 'Offer', support: 'Help Desk' };
             if (topNav) {
                 topNav.querySelectorAll('.emp-nav-btn[data-etab]').forEach(function (b) {
@@ -519,7 +520,7 @@
                 '</div>' +
             '</div>' +
             '<p class="text-[12px] text-[#94A3B8] leading-relaxed border-t border-white/[0.07] pt-3">' + escapeHtml(reason) + '</p>' +
-            '<div class="flex justify-end pt-0.5"><button type="button" data-jump-tab="overview" class="emp-jump-btn px-3.5 py-1.5 rounded-full bg-white text-[#09090B] hover:bg-[#E4E4E7] text-[11px] font-semibold cursor-pointer">Overview &rarr;</button></div>' +
+            '<div class="flex justify-end pt-0.5"><button type="button" data-jump-tab="overview" class="emp-jump-btn px-3.5 py-1.5 rounded-full brand-grad text-[11px] font-semibold cursor-pointer">Overview &rarr;</button></div>' +
         '</div>';
     }
 
@@ -549,6 +550,7 @@
         }
 
         if (activeTab === 'overview') renderOverview(el);
+        else if (activeTab === 'erp') renderErpTab(el);
         else if (activeTab === 'profile') renderProfileTab(el);
         else if (activeTab === 'kyc') renderKycTab(el);
         else if (activeTab === 'bgv') renderBgvTab(el);
@@ -833,7 +835,7 @@
                             '<div class="text-[10px] uppercase tracking-wider text-emerald-300 font-semibold">100% Onboarded</div>' +
                             '<div class="text-sm font-bold text-white">Employee Workspace</div>' +
                         '</div>' +
-                        '<button type="button" data-jump-tab="profile" class="emp-jump-btn px-3.5 py-2 rounded-full bg-white text-[#09090B] hover:bg-[#E4E4E7] text-xs font-semibold cursor-pointer">Digital ID &rarr;</button>' +
+                        '<button type="button" data-jump-tab="profile" class="emp-jump-btn px-4 py-2 rounded-full brand-grad text-xs font-semibold cursor-pointer">Digital ID &rarr;</button>' +
                     '</div>' +
                 '</div>' +
 
@@ -842,10 +844,10 @@
                 '<!-- Quick Workspace Shortcuts -->' +
                 '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">' +
                     [
-                        { tab: 'profile', title: 'My Profile & ID', sub: 'Edit bio & links' },
+                        { tab: 'erp', title: 'ERP Desk', sub: 'Punch-in, Leave & Logs' },
+                        { tab: 'profile', title: 'My Profile & ID', sub: 'Digital ID & Bio' },
                         { tab: 'tasks', title: 'My Tasks', sub: tasksDone + '/' + tasks.length + ' Verified' },
                         { tab: 'payroll', title: 'Payroll & Bank', sub: 'Tax & payout info' },
-                        { tab: 'it', title: 'IT & InfoSec', sub: 'Hardware & GitHub' },
                         { tab: 'offer', title: 'Offer Letter', sub: off.accepted ? 'Digitally Signed' : 'View Letter' },
                         { tab: 'support', title: 'Help Desk', sub: empTickets.length + ' Ticket(s)' }
                     ].map(function (c) {
@@ -925,33 +927,85 @@
         var e = empData;
         var initials = String(e.fullName || 'EM').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || 'EM';
         var prov = e.itProvisioning || {};
+        var isVerifiedId = prov.digitalId === 'verified' || prov.digitalId === 'completed' || prov.digitalId === 'active' || isEmployeePortalMode(e);
+        var barcodeBars = [2, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 2, 3, 1, 1, 2, 1, 3, 2, 1, 2];
 
         el.innerHTML =
             '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 anim-enter">' +
-                '<div class="lg:col-span-5 space-y-4">' +
-                    '<div class="rounded-[24px] p-6 text-white shadow-lg space-y-5" style="background: linear-gradient(135deg, #111629 0%, #1E2542 55%, #312E81 100%);">' +
-                        '<div class="flex items-center justify-between">' +
-                            '<span class="text-[10px] font-bold uppercase tracking-widest text-white/70">Vforever Digital ID</span>' +
-                            '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(prov.digitalId || 'pending') + '">ID: ' + escapeHtml(prov.digitalId || 'pending') + '</span>' +
+                '<div class="lg:col-span-5 space-y-3">' +
+                    '<!-- Realistic Physical-Grade Corporate Smart ID Card -->' +
+                    '<div id="empIdCardPrintable" class="relative rounded-[22px] overflow-hidden border border-white/15 shadow-2xl text-white" style="background: linear-gradient(155deg, #0B1020 0%, #151C36 48%, #1E1B4B 100%);">' +
+                        '<!-- Subtle Security Grid Pattern -->' +
+                        '<div class="absolute inset-0 opacity-[0.07] pointer-events-none" style="background-image: radial-gradient(#94A3B8 1px, transparent 1px); background-size: 16px 16px;"></div>' +
+                        '<!-- Lanyard Punch Slot -->' +
+                        '<div class="relative pt-3 pb-2 flex justify-center">' +
+                            '<div class="w-16 h-2.5 rounded-full bg-[#06080F] border border-white/20 shadow-inner"></div>' +
                         '</div>' +
-                        '<div class="flex items-center gap-4">' +
-                            '<div class="w-16 h-16 rounded-2xl bg-white/12 border border-white/20 flex items-center justify-center text-xl font-bold shrink-0">' + escapeHtml(initials) + '</div>' +
-                            '<div class="min-w-0">' +
-                                '<h1 class="text-lg font-bold truncate">' + escapeHtml(e.fullName) + '</h1>' +
-                                '<div class="text-xs text-white/80 truncate">' + escapeHtml(e.role) + '</div>' +
-                                '<div class="text-[11px] font-mono text-indigo-200 mt-0.5">' + escapeHtml(e.empId) + '</div>' +
+                        '<!-- Corporate Header Strip -->' +
+                        '<div class="relative px-6 py-3 border-y border-white/10 bg-white/[0.04] flex items-center justify-between gap-2">' +
+                            '<div class="flex items-center gap-2">' +
+                                '<span class="w-6 h-6 rounded-lg bg-indigo-500/25 border border-indigo-400/40 flex items-center justify-center text-[11px] font-extrabold text-indigo-200">' + escapeHtml((empConfig.brandName || 'V').charAt(0).toUpperCase()) + '</span>' +
+                                '<div>' +
+                                    '<div class="text-xs font-bold tracking-wide uppercase">' + escapeHtml(empConfig.brandName || 'Vforever') + '</div>' +
+                                    '<div class="text-[9px] tracking-[0.16em] uppercase text-white/60">Official Employee ID</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<span class="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ' + (isVerifiedId ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : 'bg-amber-500/20 text-amber-300 border-amber-400/40') + '">' + (isVerifiedId ? '&#9679; Active Pass' : escapeHtml(prov.digitalId || 'Pending')) + '</span>' +
+                        '</div>' +
+                        '<!-- Main Identity Body -->' +
+                        '<div class="relative p-6 space-y-5">' +
+                            '<div class="flex items-center justify-between gap-3">' +
+                                '<div class="flex items-center gap-4 min-w-0">' +
+                                    '<div class="relative w-20 h-24 rounded-2xl bg-gradient-to-br from-indigo-500/30 to-slate-800/90 border-2 border-white/25 flex flex-col items-center justify-center shadow-lg shrink-0">' +
+                                        '<span class="text-2xl font-extrabold tracking-tight text-white">' + escapeHtml(initials) + '</span>' +
+                                        '<span class="mt-1 px-1.5 py-0.5 rounded bg-black/40 text-[8px] font-mono tracking-widest text-indigo-200 uppercase">Verified</span>' +
+                                    '</div>' +
+                                    '<div class="min-w-0 space-y-1">' +
+                                        '<div class="text-[10px] font-semibold uppercase tracking-widest text-indigo-300">Employee</div>' +
+                                        '<h1 class="text-lg font-bold leading-tight truncate">' + escapeHtml(e.fullName) + '</h1>' +
+                                        '<div class="text-xs font-medium text-white/85 truncate">' + escapeHtml(e.role) + '</div>' +
+                                        '<div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/10 border border-white/15 font-mono text-[11px] font-semibold text-indigo-200">' + escapeHtml(e.empId) + '</div>' +
+                                    '</div>' +
+                                '</div>' +
+                                '<!-- Smart EMV Chip -->' +
+                                '<div class="hidden sm:flex flex-col items-end gap-1.5 shrink-0">' +
+                                    '<svg class="w-10 h-8 rounded-md opacity-90" viewBox="0 0 40 32" fill="none">' +
+                                        '<rect x="1" y="1" width="38" height="30" rx="5" fill="#D4AF37" fill-opacity="0.22" stroke="#FBBF24" stroke-opacity="0.6" stroke-width="1.2"/>' +
+                                        '<path d="M1 11H14M26 11H39M1 21H14M26 21H39M14 1V31M26 1V31" stroke="#FBBF24" stroke-opacity="0.55" stroke-width="1"/>' +
+                                    '</svg>' +
+                                    '<span class="text-[8px] uppercase tracking-widest text-white/45">NFC Smart</span>' +
+                                '</div>' +
+                            '</div>' +
+                            '<!-- Official Metadata Grid -->' +
+                            '<div class="grid grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-black/25 border border-white/10 text-xs">' +
+                                '<div><div class="text-[9px] uppercase tracking-wider text-white/50">Department</div><div class="font-semibold text-white mt-0.5">' + escapeHtml(e.department || 'Engineering') + '</div></div>' +
+                                '<div><div class="text-[9px] uppercase tracking-wider text-white/50">Work Mode</div><div class="font-semibold text-white mt-0.5">' + escapeHtml(e.workMode || 'Remote') + '</div></div>' +
+                                '<div><div class="text-[9px] uppercase tracking-wider text-white/50">Date of Joining</div><div class="font-semibold text-white tabular-nums mt-0.5">' + escapeHtml(e.joiningDate) + '</div></div>' +
+                                '<div><div class="text-[9px] uppercase tracking-wider text-white/50">Reporting To</div><div class="font-semibold text-white truncate mt-0.5">' + escapeHtml(e.reportingManager || 'Assigned') + '</div></div>' +
+                                '<div><div class="text-[9px] uppercase tracking-wider text-white/50">Base Location</div><div class="font-semibold text-white truncate mt-0.5">' + escapeHtml(e.city || 'India') + '</div></div>' +
+                                '<div><div class="text-[9px] uppercase tracking-wider text-white/50">Contact</div><div class="font-semibold text-white tabular-nums truncate mt-0.5">' + escapeHtml(e.phone || e.email || 'On File') + '</div></div>' +
+                            '</div>' +
+                            '<!-- Barcode + Authorized Signatory Footer -->' +
+                            '<div class="pt-3 border-t border-white/10 flex items-end justify-between gap-3">' +
+                                '<div class="space-y-1">' +
+                                    '<div class="flex items-center gap-[2px] h-7 bg-white/95 px-2 py-1 rounded">' +
+                                        barcodeBars.map(function (w) { return '<span style="width:' + w + 'px;height:100%;background:#0F172A;display:inline-block;"></span>'; }).join('') +
+                                    '</div>' +
+                                    '<div class="text-[9px] font-mono tracking-widest text-white/55">' + escapeHtml(e.empId) + ' &bull; AUTH</div>' +
+                                '</div>' +
+                                '<div class="text-right">' +
+                                    '<div class="text-[11px] italic font-semibold text-indigo-200">People Operations</div>' +
+                                    '<div class="text-[9px] uppercase tracking-wider text-white/50 border-t border-white/20 pt-0.5 mt-0.5">Authorized Signatory</div>' +
+                                '</div>' +
                             '</div>' +
                         '</div>' +
-                        '<div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-white/15 text-xs">' +
-                            '<div><div class="text-[10px] text-white/60">Department</div><div class="font-semibold">' + escapeHtml(e.department || 'Engineering') + '</div></div>' +
-                            '<div><div class="text-[10px] text-white/60">Work Mode</div><div class="font-semibold">' + escapeHtml(e.workMode || 'Remote') + '</div></div>' +
-                            '<div><div class="text-[10px] text-white/60">Joining Date</div><div class="font-semibold">' + escapeHtml(e.joiningDate) + '</div></div>' +
-                            '<div><div class="text-[10px] text-white/60">Manager</div><div class="font-semibold">' + escapeHtml(e.reportingManager || 'Assigned') + '</div></div>' +
-                        '</div>' +
+                    '</div>' +
+                    '<div class="flex justify-end">' +
+                        '<button type="button" id="epPrintIdBtn" class="px-4 py-2 rounded-full bg-surface border border-line hover:border-[var(--brand)] text-xs font-semibold text-ink cursor-pointer">Print / Save ID Card</button>' +
                     '</div>' +
                 '</div>' +
 
-                '<div class="lg:col-span-7 e-card p-6 space-y-4">' +
+                '<div class="lg:col-span-7 e-card p-6 space-y-4 h-fit">' +
                     '<div><h2 class="text-base font-bold text-ink">Personal &amp; Workspace Profile</h2><p class="text-xs text-muted mt-0.5">Keep your contact details, links, and bio up to date.</p></div>' +
                     '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">' +
                         '<div><label class="block text-[11px] text-muted mb-1">Email</label><input id="epEmail" type="email" value="' + escapeHtml(e.email || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 outline-none" /></div>' +
@@ -966,6 +1020,9 @@
                 '</div>' +
             '</div>';
 
+        var printBtn = document.getElementById('epPrintIdBtn');
+        if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+
         document.getElementById('epSaveProfileBtn').addEventListener('click', function () {
             saveEmployee({
                 email: document.getElementById('epEmail').value.trim(),
@@ -977,6 +1034,131 @@
                 bio: document.getElementById('epBio').value.trim(),
                 activityAction: 'Updated Employee Profile'
             }, 'Employee profile saved.');
+        });
+    }
+
+    /* ---------------- EMPLOYEE ERP DESK TAB ---------------- */
+    function renderErpTab(el) {
+        var e = empData;
+        var erp = e.erpData || {};
+        var attendance = Array.isArray(erp.attendance) ? erp.attendance : [];
+        var leaves = Array.isArray(erp.leaves) ? erp.leaves : [];
+        var timesheets = Array.isArray(erp.timesheets) ? erp.timesheets : [];
+        var todayIso = new Date().toISOString().slice(0, 10);
+        var todayRec = attendance.find(function (a) { return a.date === todayIso; });
+        var pay = e.payrollData || {};
+        var maskAcc = pay.accountNumber ? ('•••• ' + String(pay.accountNumber).slice(-4)) : 'Not Set';
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<div class="e-card p-5 flex flex-wrap items-center justify-between gap-3">' +
+                    '<div><h1 class="text-base font-bold text-ink">Employee ERP Desk</h1><p class="text-xs text-muted mt-0.5">Daily Attendance, Leave Requests, Standup Timesheets &amp; Compensation Ledger.</p></div>' +
+                    '<span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300">' + escapeHtml(e.empId) + ' &middot; ' + escapeHtml(e.workMode || 'Remote') + '</span>' +
+                '</div>' +
+
+                '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
+                    '<!-- 1. Attendance Clock-In / Clock-Out -->' +
+                    '<div class="lg:col-span-5 e-card p-5 space-y-4">' +
+                        '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Attendance &amp; Shift Punch</h2><span class="text-[11px] font-mono text-muted">' + escapeHtml(todayIso) + '</span></div>' +
+                        '<div class="p-4 rounded-2xl bg-canvas border border-line flex items-center justify-between gap-3">' +
+                            '<div>' +
+                                '<div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Today&rsquo;s Shift</div>' +
+                                '<div class="text-sm font-bold text-ink mt-0.5">' + (todayRec ? (todayRec.clockOut ? 'Completed (' + escapeHtml(todayRec.clockIn) + ' – ' + escapeHtml(todayRec.clockOut) + ')' : 'Checked In at ' + escapeHtml(todayRec.clockIn)) : 'Not Punched In Yet') + '</div>' +
+                            '</div>' +
+                            (!todayRec
+                                ? '<button type="button" id="erpPunchInBtn" class="px-4 py-2 rounded-full brand-grad text-xs font-semibold cursor-pointer shrink-0">Punch In</button>'
+                                : (!todayRec.clockOut
+                                    ? '<button type="button" id="erpPunchOutBtn" class="px-4 py-2 rounded-full bg-amber-500 text-white hover:bg-amber-400 text-xs font-semibold cursor-pointer shrink-0">Punch Out</button>'
+                                    : '<span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold">Done</span>')) +
+                        '</div>' +
+                        '<div class="space-y-2">' +
+                            '<div class="text-[11px] font-semibold text-muted uppercase tracking-wider">Recent Attendance (' + attendance.length + ')</div>' +
+                            (attendance.length
+                                ? '<div class="divide-y divide-line max-h-48 overflow-y-auto">' + attendance.slice(0, 7).map(function (a) {
+                                    return '<div class="py-2 flex items-center justify-between text-xs"><span class="font-mono text-ink">' + escapeHtml(a.date) + '</span><span class="text-muted">' + escapeHtml(a.clockIn || '--') + ' &rarr; ' + escapeHtml(a.clockOut || 'Active') + '</span><span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">' + escapeHtml(a.status || 'Present') + '</span></div>';
+                                }).join('') + '</div>'
+                                : '<div class="text-xs text-muted py-2">No attendance punches recorded yet.</div>') +
+                        '</div>' +
+                    '</div>' +
+
+                    '<!-- 2. Leave & Time-Off Management -->' +
+                    '<div class="lg:col-span-7 e-card p-5 space-y-4">' +
+                        '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Leave &amp; Time-Off Requests</h2><span class="text-[11px] text-muted">' + leaves.length + ' Request(s)</span></div>' +
+                        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">' +
+                            '<select id="erpLeaveType" class="bg-canvas border border-line rounded-lg px-3 py-2 outline-none"><option value="Casual Leave">Casual Leave</option><option value="Sick Leave">Sick Leave</option><option value="Earned Leave">Earned Leave</option><option value="Half Day / WFH">Half Day / WFH</option></select>' +
+                            '<input id="erpLeaveFrom" type="date" value="' + escapeHtml(todayIso) + '" class="bg-canvas border border-line rounded-lg px-3 py-2 outline-none" />' +
+                            '<input id="erpLeaveTo" type="date" value="' + escapeHtml(todayIso) + '" class="bg-canvas border border-line rounded-lg px-3 py-2 outline-none" />' +
+                        '</div>' +
+                        '<div class="flex gap-2">' +
+                            '<input id="erpLeaveReason" type="text" placeholder="Reason for leave / time-off..." class="flex-1 bg-canvas border border-line rounded-lg px-3 py-2 text-xs outline-none" />' +
+                            '<button type="button" id="erpApplyLeaveBtn" class="px-4 py-2 rounded-full brand-grad text-xs font-semibold cursor-pointer shrink-0">Apply Leave</button>' +
+                        '</div>' +
+                        (leaves.length
+                            ? '<div class="divide-y divide-line max-h-44 overflow-y-auto">' + leaves.slice(0, 6).map(function (lv) {
+                                return '<div class="py-2 flex items-center justify-between gap-2 text-xs"><div><strong class="text-ink">' + escapeHtml(lv.type) + '</strong> <span class="text-muted">(' + escapeHtml(lv.fromDate) + ' to ' + escapeHtml(lv.toDate) + ')</span><div class="text-[11px] text-muted">' + escapeHtml(lv.reason) + '</div></div><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(lv.status || 'submitted') + '">' + escapeHtml(lv.status || 'pending') + '</span></div>';
+                            }).join('') + '</div>'
+                            : '<div class="text-xs text-muted">No leave requests submitted.</div>') +
+                    '</div>' +
+
+                    '<!-- 3. Daily Standup / Timesheet Log -->' +
+                    '<div class="lg:col-span-7 e-card p-5 space-y-4">' +
+                        '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Daily Work Log / Standup</h2><span class="text-[11px] text-muted">' + timesheets.length + ' Logged</span></div>' +
+                        '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">' +
+                            '<input id="erpTsSummary" type="text" placeholder="What did you work on today?" class="sm:col-span-7 bg-canvas border border-line rounded-lg px-3 py-2 outline-none" />' +
+                            '<input id="erpTsHours" type="number" min="1" max="16" value="8" placeholder="Hours" class="sm:col-span-2 bg-canvas border border-line rounded-lg px-3 py-2 outline-none" />' +
+                            '<button type="button" id="erpLogTsBtn" class="sm:col-span-3 py-2 px-3 rounded-full brand-grad text-xs font-semibold cursor-pointer">Log Work</button>' +
+                        '</div>' +
+                        (timesheets.length
+                            ? '<div class="divide-y divide-line max-h-48 overflow-y-auto">' + timesheets.slice(0, 6).map(function (ts) {
+                                return '<div class="py-2 flex items-center justify-between gap-2 text-xs"><div class="min-w-0"><span class="font-mono text-muted mr-2">' + escapeHtml(ts.date) + '</span><span class="text-ink font-medium">' + escapeHtml(ts.summary) + '</span></div><span class="px-2 py-0.5 rounded-full bg-canvas border border-line text-[10px] font-semibold text-ink shrink-0">' + escapeHtml(ts.hours) + 'h</span></div>';
+                            }).join('') + '</div>'
+                            : '<div class="text-xs text-muted">No standup / timesheet entries logged yet.</div>') +
+                    '</div>' +
+
+                    '<!-- 4. Compensation & Payroll Ledger -->' +
+                    '<div class="lg:col-span-5 e-card p-5 space-y-3">' +
+                        '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Compensation &amp; Payroll</h2><button type="button" data-jump-tab="payroll" class="emp-jump-btn text-xs font-semibold text-[var(--brand)] hover:underline cursor-pointer">Edit Bank &rarr;</button></div>' +
+                        '<div class="space-y-2 text-xs">' +
+                            '<div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-line"><span class="text-muted">Package / Stipend</span><strong class="text-ink">' + escapeHtml(e.compensation) + '</strong></div>' +
+                            '<div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-line"><span class="text-muted">Bank Account</span><strong class="font-mono text-ink">' + escapeHtml(maskAcc) + '</strong></div>' +
+                            '<div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-line"><span class="text-muted">IFSC / UPI</span><strong class="font-mono text-ink">' + escapeHtml((pay.ifsc || '--') + ' / ' + (pay.upiId || '--')) + '</strong></div>' +
+                            '<div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-line"><span class="text-muted">Probation / Notice</span><strong class="text-ink">' + escapeHtml((e.probationPeriod || '3 Months') + ' / ' + (e.noticePeriod || '30 Days')) + '</strong></div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        var punchInBtn = document.getElementById('erpPunchInBtn');
+        if (punchInBtn) {
+            punchInBtn.addEventListener('click', function () {
+                var nowTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+                var nextAtt = [{ date: todayIso, clockIn: nowTime, clockOut: '', status: 'Present' }].concat(attendance.filter(function (a) { return a.date !== todayIso; }));
+                saveEmployee({ erpData: Object.assign({}, erp, { attendance: nextAtt }), activityAction: 'ERP Punch In', activityDetail: todayIso + ' at ' + nowTime }, 'Punched in at ' + nowTime);
+            });
+        }
+        var punchOutBtn = document.getElementById('erpPunchOutBtn');
+        if (punchOutBtn) {
+            punchOutBtn.addEventListener('click', function () {
+                var nowTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+                var nextAtt = attendance.map(function (a) { return a.date === todayIso ? Object.assign({}, a, { clockOut: nowTime }) : a; });
+                saveEmployee({ erpData: Object.assign({}, erp, { attendance: nextAtt }), activityAction: 'ERP Punch Out', activityDetail: todayIso + ' at ' + nowTime }, 'Punched out at ' + nowTime);
+            });
+        }
+        document.getElementById('erpApplyLeaveBtn').addEventListener('click', function () {
+            var type = document.getElementById('erpLeaveType').value;
+            var fromDate = document.getElementById('erpLeaveFrom').value;
+            var toDate = document.getElementById('erpLeaveTo').value;
+            var reason = document.getElementById('erpLeaveReason').value.trim();
+            if (!fromDate || !toDate || !reason) return showToast('Enter leave dates and reason.');
+            var nextLeaves = [{ id: 'lv_' + Date.now(), type: type, fromDate: fromDate, toDate: toDate, reason: reason, status: 'pending', appliedAt: new Date().toISOString() }].concat(leaves);
+            saveEmployee({ erpData: Object.assign({}, erp, { leaves: nextLeaves }), activityAction: 'Applied Leave: ' + type, activityDetail: fromDate + ' to ' + toDate }, 'Leave request submitted.');
+        });
+        document.getElementById('erpLogTsBtn').addEventListener('click', function () {
+            var summary = document.getElementById('erpTsSummary').value.trim();
+            var hours = Number(document.getElementById('erpTsHours').value) || 8;
+            if (!summary) return showToast('Enter work summary.');
+            var nextTs = [{ id: 'ts_' + Date.now(), date: todayIso, summary: summary, hours: hours, loggedAt: new Date().toISOString() }].concat(timesheets);
+            saveEmployee({ erpData: Object.assign({}, erp, { timesheets: nextTs }), activityAction: 'Logged ERP Standup', activityDetail: hours + 'h — ' + summary.slice(0, 60) }, 'Work log saved.');
         });
     }
 
@@ -1874,7 +2056,8 @@
             var hidden = (empData && empData.accessControls && Array.isArray(empData.accessControls.hiddenTabs)) ? empData.accessControls.hiddenTabs : [];
             var tabs = isEmployeePortalMode(empData)
                 ? [
-                    { id: 'overview', label: 'Employee Workspace (Home)' }, { id: 'profile', label: 'My Profile & Digital ID' },
+                    { id: 'overview', label: 'Employee Workspace (Home)' }, { id: 'erp', label: 'ERP Desk (Attendance, Leave & Logs)' },
+                    { id: 'profile', label: 'My Profile & Digital ID' },
                     { id: 'tasks', label: 'My Tasks & Deliverables' }, { id: 'payroll', label: 'Payroll & Bank Details' },
                     { id: 'offer', label: 'Offer Letter & Docs' }, { id: 'support', label: 'HR & IT Help Desk' },
                     { id: 'it', label: 'IT & InfoSec Record' }, { id: 'compliance', label: 'Legal & Policy Record' },

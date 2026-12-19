@@ -135,6 +135,7 @@ function mapEmployeeRow(row, includePassword) {
         orientationData: row.orientation_data || { status: 'none' },
         deferralRequest: row.deferral_request || { status: 'none' },
         offerData: row.offer_data || { issued: false, offerLetterUrl: '', accepted: false },
+        erpData: row.erp_data || {},
         accessControls: Object.assign(createDefaultAccessControls(), row.access_controls || {}),
         adminRemarks: row.admin_remarks || '',
         lastUpdated: row.last_updated ? new Date(row.last_updated).toISOString() : null
@@ -199,6 +200,7 @@ async function initEmpDb(pool) {
         );
     `);
     await pool.query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS access_controls JSONB DEFAULT '{}'::jsonb;`);
+    await pool.query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS erp_data JSONB DEFAULT '{}'::jsonb;`);
 
     await pool.query(`
         CREATE TABLE IF NOT EXISTS emp_alerts (
@@ -467,6 +469,7 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
                     tasks_data = COALESCE($16::jsonb, tasks_data),
                     offer_data = COALESCE($17::jsonb, offer_data),
                     stage_statuses = $18::jsonb,
+                    erp_data = COALESCE($19::jsonb, erp_data),
                     last_updated = NOW()
                 WHERE emp_id = $1
                 RETURNING *`,
@@ -488,7 +491,8 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
                     b.itAuditData ? JSON.stringify(b.itAuditData) : null,
                     b.tasksData ? JSON.stringify(b.tasksData) : null,
                     b.offerData ? JSON.stringify(b.offerData) : null,
-                    JSON.stringify(nextStages)
+                    JSON.stringify(nextStages),
+                    b.erpData ? JSON.stringify(b.erpData) : null
                 ]
             );
             const device = String(req.headers['user-agent'] || '').slice(0, 120);

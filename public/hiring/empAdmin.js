@@ -213,7 +213,7 @@
                             '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
                                 '<div class="text-[10px] font-semibold text-muted uppercase tracking-wider">6. Hide Specific Tabs from Employee</div>' +
                                 '<div class="flex flex-wrap gap-3 text-xs">' +
-                                    ['profile', 'kyc', 'bgv', 'payroll', 'compliance', 'it', 'tasks', 'orientation', 'offer', 'support'].map(function (tk) {
+                                    ['profile', 'erp', 'kyc', 'bgv', 'payroll', 'compliance', 'it', 'tasks', 'orientation', 'offer', 'support'].map(function (tk) {
                                         return '<label class="inline-flex items-center gap-1.5 cursor-pointer text-ink"><input type="checkbox" data-emp-id="' + escapeHtml(e.empId) + '" value="' + tk + '" class="eadm-hide-tab"' + (acHidden.indexOf(tk) !== -1 ? ' checked' : '') + ' /><span>' + tk + '</span></label>';
                                     }).join('') +
                                 '</div>' +
