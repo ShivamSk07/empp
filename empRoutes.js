@@ -834,6 +834,7 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
                     kyc_submitted = COALESCE($32, kyc_submitted),
                     kyc_ref_note = COALESCE($33, kyc_ref_note),
                     access_controls = COALESCE($34::jsonb, access_controls),
+                    erp_data = COALESCE($35::jsonb, erp_data),
                     last_updated = NOW()
                 WHERE emp_id = $1
                 RETURNING *`,
@@ -871,7 +872,8 @@ function registerEmpRoutes(app, pool, requireAdmin, adminAuth) {
                     b.city !== undefined ? b.city : null,
                     b.kycSubmitted !== undefined ? Boolean(b.kycSubmitted) : null,
                     b.kycRefNote !== undefined ? b.kycRefNote : null,
-                    b.accessControls ? JSON.stringify(b.accessControls) : null
+                    b.accessControls ? JSON.stringify(b.accessControls) : null,
+                    b.erpData ? JSON.stringify(b.erpData) : null
                 ]
             );
             if (result.rows.length === 0) {

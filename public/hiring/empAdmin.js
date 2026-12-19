@@ -62,6 +62,10 @@
                 var acBanner = ac.holdBanner || {};
                 var acHidden = Array.isArray(ac.hiddenTabs) ? ac.hiddenTabs : [];
                 var tasks = Array.isArray(e.tasksData) ? e.tasksData : [];
+                var erp = e.erpData || {};
+                var erpAtt = Array.isArray(erp.attendance) ? erp.attendance : [];
+                var erpLeaves = Array.isArray(erp.leaves) ? erp.leaves : [];
+                var erpTs = Array.isArray(erp.timesheets) ? erp.timesheets : [];
                 var doneCount = stageDefs.filter(function (sd) {
                     var s = (stMap[sd.key] && stMap[sd.key].status) || 'pending';
                     return s === 'verified' || s === 'skipped';
@@ -181,6 +185,37 @@
                             '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded bg-surface border border-line">' +
                                 '<label class="sm:col-span-3 inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer"><input id="eOffIss-' + escapeHtml(e.empId) + '" type="checkbox"' + (off.issued ? ' checked' : '') + ' /><span>Issue Final Offer</span></label>' +
                                 '<input id="eOffUrl-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(off.offerLetterUrl || '') + '" placeholder="Offer Letter PDF/Doc URL..." class="sm:col-span-9 bg-canvas border border-line rounded px-2.5 py-1 text-xs" />' +
+                            '</div>' +
+                        '</div>' +
+                    '</details>' +
+
+                    '<details class="rounded-lg bg-canvas border border-line p-3">' +
+                        '<summary class="text-xs font-semibold text-ink cursor-pointer flex items-center justify-between gap-2"><span>ERP Desk Inspector (Attendance: ' + erpAtt.length + ' &middot; Leaves: ' + erpLeaves.length + ' &middot; Work Logs: ' + erpTs.length + ')</span></summary>' +
+                        '<div class="pt-3 grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">' +
+                            '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
+                                '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Attendance Punches</div>' +
+                                (erpAtt.length ? erpAtt.slice(0, 6).map(function (a) {
+                                    return '<div class="flex items-center justify-between text-[11px] border-b border-line/60 pb-1 last:border-0"><span class="font-mono text-ink">' + escapeHtml(a.date) + '</span><span class="text-muted">' + escapeHtml(a.clockIn || '--') + ' &rarr; ' + escapeHtml(a.clockOut || 'Active') + '</span></div>';
+                                }).join('') : '<div class="text-[11px] text-muted">No punches yet.</div>') +
+                            '</div>' +
+                            '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
+                                '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Leave Requests</div>' +
+                                (erpLeaves.length ? erpLeaves.slice(0, 6).map(function (lv) {
+                                    return '<div class="p-1.5 rounded bg-canvas border border-line space-y-1">' +
+                                        '<div class="flex items-center justify-between gap-1"><strong class="text-[11px] text-ink">' + escapeHtml(lv.type) + '</strong><span class="text-[10px] px-1.5 py-0.5 rounded border border-line text-muted">' + escapeHtml(lv.status || 'pending') + '</span></div>' +
+                                        '<div class="text-[10px] text-muted">' + escapeHtml(lv.fromDate) + ' to ' + escapeHtml(lv.toDate) + ' — ' + escapeHtml(lv.reason) + '</div>' +
+                                        '<div class="flex gap-1.5 pt-0.5">' +
+                                            '<button type="button" data-emp-id="' + escapeHtml(e.empId) + '" data-leave-id="' + escapeHtml(lv.id) + '" data-leave-st="approved" class="eadm-leave-act px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-500 cursor-pointer">Approve</button>' +
+                                            '<button type="button" data-emp-id="' + escapeHtml(e.empId) + '" data-leave-id="' + escapeHtml(lv.id) + '" data-leave-st="rejected" class="eadm-leave-act px-2 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-[10px] font-semibold text-red-500 cursor-pointer">Reject</button>' +
+                                        '</div>' +
+                                    '</div>';
+                                }).join('') : '<div class="text-[11px] text-muted">No leave requests.</div>') +
+                            '</div>' +
+                            '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
+                                '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Daily Work Logs</div>' +
+                                (erpTs.length ? erpTs.slice(0, 6).map(function (ts) {
+                                    return '<div class="text-[11px] border-b border-line/60 pb-1 last:border-0"><span class="font-mono text-muted">' + escapeHtml(ts.date) + ' (' + escapeHtml(ts.hours) + 'h):</span> <span class="text-ink">' + escapeHtml(ts.summary) + '</span></div>';
+                                }).join('') : '<div class="text-[11px] text-muted">No work logs yet.</div>') +
                             '</div>' +
                         '</div>' +
                     '</details>' +
@@ -453,6 +488,28 @@
                 await apiJson('/api/admin/emp/employees/' + encodeURIComponent(id), { method: 'PUT', headers: { 'x-admin-token': adminToken }, body: JSON.stringify(payload) });
                 if (playSound) playSound('save');
                 showToast('Saved ' + payload.newEmpId);
+                window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
+            });
+        });
+
+        container.querySelectorAll('.eadm-leave-act').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                var id = btn.getAttribute('data-emp-id');
+                var lid = btn.getAttribute('data-leave-id');
+                var st = btn.getAttribute('data-leave-st');
+                var empObj = emps.find(function (x) { return x.empId === id; });
+                if (!empObj) return;
+                var curErp = empObj.erpData || {};
+                var nextLeaves = (Array.isArray(curErp.leaves) ? curErp.leaves : []).map(function (lv) {
+                    return String(lv.id) === String(lid) ? Object.assign({}, lv, { status: st }) : lv;
+                });
+                await apiJson('/api/admin/emp/employees/' + encodeURIComponent(id), {
+                    method: 'PUT',
+                    headers: { 'x-admin-token': adminToken },
+                    body: JSON.stringify({ erpData: Object.assign({}, curErp, { leaves: nextLeaves }), adminAction: 'Leave ' + st, adminDetail: 'Leave ID ' + lid })
+                });
+                if (playSound) playSound('save');
+                showToast('Leave marked ' + st + '.');
                 window.renderEmpAdminModule(container, adminToken, apiJson, showToast, escapeHtml, playSound);
             });
         });
