@@ -63,6 +63,11 @@
                 var acHidden = Array.isArray(ac.hiddenTabs) ? ac.hiddenTabs : [];
                 var tasks = Array.isArray(e.tasksData) ? e.tasksData : [];
                 var erp = e.erpData || {};
+                var erpProj = erp.project || {};
+                var erpLeaveBal = erp.leaveBalance || {};
+                var erpCross = Array.isArray(erp.crossTeam) ? erp.crossTeam : [];
+                var erpKpis = Array.isArray(erp.kpis) ? erp.kpis : [];
+                var erpAssets = Array.isArray(erp.assets) ? erp.assets : [];
                 var erpAtt = Array.isArray(erp.attendance) ? erp.attendance : [];
                 var erpLeaves = Array.isArray(erp.leaves) ? erp.leaves : [];
                 var erpTs = Array.isArray(erp.timesheets) ? erp.timesheets : [];
@@ -190,32 +195,63 @@
                     '</details>' +
 
                     '<details class="rounded-lg bg-canvas border border-line p-3">' +
-                        '<summary class="text-xs font-semibold text-ink cursor-pointer flex items-center justify-between gap-2"><span>ERP Desk Inspector (Attendance: ' + erpAtt.length + ' &middot; Leaves: ' + erpLeaves.length + ' &middot; Work Logs: ' + erpTs.length + ')</span></summary>' +
-                        '<div class="pt-3 grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">' +
-                            '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
-                                '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Attendance Punches</div>' +
-                                (erpAtt.length ? erpAtt.slice(0, 6).map(function (a) {
-                                    return '<div class="flex items-center justify-between text-[11px] border-b border-line/60 pb-1 last:border-0"><span class="font-mono text-ink">' + escapeHtml(a.date) + '</span><span class="text-muted">' + escapeHtml(a.clockIn || '--') + ' &rarr; ' + escapeHtml(a.clockOut || 'Active') + '</span></div>';
-                                }).join('') : '<div class="text-[11px] text-muted">No punches yet.</div>') +
+                        '<summary class="text-xs font-semibold text-ink cursor-pointer flex items-center justify-between gap-2"><span>MNC Workspace &amp; ERP Master Control (Project, Squad, KPIs, Shift, Leaves &amp; Logs)</span></summary>' +
+                        '<div class="pt-3 space-y-3 text-xs">' +
+                            '<div class="p-2.5 rounded bg-surface border border-line space-y-2">' +
+                                '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Assigned Project &amp; Sprint Execution</div>' +
+                                '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2">' +
+                                    '<input id="ePrjName-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(erpProj.name || '') + '" placeholder="Project Name" class="bg-canvas border border-line rounded px-2 py-1 text-xs" />' +
+                                    '<select id="ePrjStatus-' + escapeHtml(e.empId) + '" class="bg-canvas border border-line rounded px-2 py-1 text-xs">' + ['', 'Active', 'UAT', 'Production', 'On Hold'].map(function (st) { return '<option value="' + st + '"' + ((erpProj.status || '') === st ? ' selected' : '') + '>' + (st || 'Status (None)') + '</option>'; }).join('') + '</select>' +
+                                    '<input id="ePrjSprint-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(erpProj.sprint || '') + '" placeholder="Sprint / Milestone" class="bg-canvas border border-line rounded px-2 py-1 text-xs" />' +
+                                    '<input id="ePrjDead-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(erpProj.deadline || '') + '" placeholder="Deadline (e.g. 2027-01-15)" class="bg-canvas border border-line rounded px-2 py-1 text-xs" />' +
+                                '</div>' +
+                                '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+                                    '<input id="ePrjLead-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(erpProj.lead || '') + '" placeholder="Project Lead" class="bg-canvas border border-line rounded px-2 py-1 text-xs" />' +
+                                    '<input id="ePrjRepo-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(erpProj.repoUrl || '') + '" placeholder="Project Repo URL" class="bg-canvas border border-line rounded px-2 py-1 text-xs" />' +
+                                    '<input id="ePrjDocs-' + escapeHtml(e.empId) + '" type="url" value="' + escapeHtml(erpProj.docsUrl || '') + '" placeholder="Architecture / Docs URL" class="bg-canvas border border-line rounded px-2 py-1 text-xs" />' +
+                                '</div>' +
+                                '<input id="ePrjBrief-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(erpProj.brief || '') + '" placeholder="Project Brief / Scope..." class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs" />' +
                             '</div>' +
-                            '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
-                                '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Leave Requests</div>' +
-                                (erpLeaves.length ? erpLeaves.slice(0, 6).map(function (lv) {
-                                    return '<div class="p-1.5 rounded bg-canvas border border-line space-y-1">' +
-                                        '<div class="flex items-center justify-between gap-1"><strong class="text-[11px] text-ink">' + escapeHtml(lv.type) + '</strong><span class="text-[10px] px-1.5 py-0.5 rounded border border-line text-muted">' + escapeHtml(lv.status || 'pending') + '</span></div>' +
-                                        '<div class="text-[10px] text-muted">' + escapeHtml(lv.fromDate) + ' to ' + escapeHtml(lv.toDate) + ' — ' + escapeHtml(lv.reason) + '</div>' +
-                                        '<div class="flex gap-1.5 pt-0.5">' +
-                                            '<button type="button" data-emp-id="' + escapeHtml(e.empId) + '" data-leave-id="' + escapeHtml(lv.id) + '" data-leave-st="approved" class="eadm-leave-act px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-500 cursor-pointer">Approve</button>' +
-                                            '<button type="button" data-emp-id="' + escapeHtml(e.empId) + '" data-leave-id="' + escapeHtml(lv.id) + '" data-leave-st="rejected" class="eadm-leave-act px-2 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-[10px] font-semibold text-red-500 cursor-pointer">Reject</button>' +
-                                        '</div>' +
-                                    '</div>';
-                                }).join('') : '<div class="text-[11px] text-muted">No leave requests.</div>') +
+
+                            '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 p-2.5 rounded bg-surface border border-line">' +
+                                '<div><label class="block text-[10px] text-muted mb-1">Shift Timing</label><input id="eErpShift-' + escapeHtml(e.empId) + '" type="text" value="' + escapeHtml(erp.shiftTiming || '') + '" placeholder="e.g. 10:00 AM - 7:00 PM IST" class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div><label class="block text-[10px] text-muted mb-1">Casual Leave Bal</label><input id="eErpCl-' + escapeHtml(e.empId) + '" type="number" value="' + escapeHtml(erpLeaveBal.casual != null ? erpLeaveBal.casual : '') + '" placeholder="e.g. 6" class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div><label class="block text-[10px] text-muted mb-1">Sick Leave Bal</label><input id="eErpSl-' + escapeHtml(e.empId) + '" type="number" value="' + escapeHtml(erpLeaveBal.sick != null ? erpLeaveBal.sick : '') + '" placeholder="e.g. 6" class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs" /></div>' +
+                                '<div><label class="block text-[10px] text-muted mb-1">Earned Leave Bal</label><input id="eErpEl-' + escapeHtml(e.empId) + '" type="number" value="' + escapeHtml(erpLeaveBal.earned != null ? erpLeaveBal.earned : '') + '" placeholder="e.g. 12" class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs" /></div>' +
                             '</div>' +
-                            '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
-                                '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Daily Work Logs</div>' +
-                                (erpTs.length ? erpTs.slice(0, 6).map(function (ts) {
-                                    return '<div class="text-[11px] border-b border-line/60 pb-1 last:border-0"><span class="font-mono text-muted">' + escapeHtml(ts.date) + ' (' + escapeHtml(ts.hours) + 'h):</span> <span class="text-ink">' + escapeHtml(ts.summary) + '</span></div>';
-                                }).join('') : '<div class="text-[11px] text-muted">No work logs yet.</div>') +
+
+                            '<div class="grid grid-cols-1 lg:grid-cols-3 gap-2">' +
+                                '<div class="p-2.5 rounded bg-surface border border-line space-y-1"><label class="block text-[10px] font-bold uppercase text-muted">Cross-Team Squad (1/line: Name | Role | Dept | Contact)</label><textarea id="eErpCross-' + escapeHtml(e.empId) + '" rows="3" placeholder="Rohan | Backend Lead | API | @rohan" class="w-full bg-canvas border border-line rounded p-1.5 text-[11px] font-mono">' + escapeHtml(erpCross.map(function (m) { return [m.name || '', m.role || '', m.department || '', m.contact || ''].join(' | '); }).join('\n')) + '</textarea></div>' +
+                                '<div class="p-2.5 rounded bg-surface border border-line space-y-1"><label class="block text-[10px] font-bold uppercase text-muted">KPIs / OKRs (1/line: Metric | Target | Status)</label><textarea id="eErpKpis-' + escapeHtml(e.empId) + '" rows="3" placeholder="PR Turnaround | < 24h | On Track" class="w-full bg-canvas border border-line rounded p-1.5 text-[11px] font-mono">' + escapeHtml(erpKpis.map(function (k) { return [k.metric || '', k.target || '', k.status || 'Active'].join(' | '); }).join('\n')) + '</textarea></div>' +
+                                '<div class="p-2.5 rounded bg-surface border border-line space-y-1"><label class="block text-[10px] font-bold uppercase text-muted">IT Assets (1/line: Asset Name | Tag/Serial)</label><textarea id="eErpAssets-' + escapeHtml(e.empId) + '" rows="3" placeholder="MacBook Pro M3 | VF-AST-014" class="w-full bg-canvas border border-line rounded p-1.5 text-[11px] font-mono">' + escapeHtml(erpAssets.map(function (a) { return [a.name || '', a.tag || ''].join(' | '); }).join('\n')) + '</textarea></div>' +
+                            '</div>' +
+
+                            '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">' +
+                                '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
+                                    '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Attendance Punches (' + erpAtt.length + ')</div>' +
+                                    (erpAtt.length ? erpAtt.slice(0, 6).map(function (a) {
+                                        return '<div class="flex items-center justify-between text-[11px] border-b border-line/60 pb-1 last:border-0"><span class="font-mono text-ink">' + escapeHtml(a.date) + '</span><span class="text-muted">' + escapeHtml(a.clockIn || '--') + ' &rarr; ' + escapeHtml(a.clockOut || 'Active') + '</span></div>';
+                                    }).join('') : '<div class="text-[11px] text-muted">No punches yet.</div>') +
+                                '</div>' +
+                                '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
+                                    '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Leave Requests (' + erpLeaves.length + ')</div>' +
+                                    (erpLeaves.length ? erpLeaves.slice(0, 6).map(function (lv) {
+                                        return '<div class="p-1.5 rounded bg-canvas border border-line space-y-1">' +
+                                            '<div class="flex items-center justify-between gap-1"><strong class="text-[11px] text-ink">' + escapeHtml(lv.type) + '</strong><span class="text-[10px] px-1.5 py-0.5 rounded border border-line text-muted">' + escapeHtml(lv.status || 'pending') + '</span></div>' +
+                                            '<div class="text-[10px] text-muted">' + escapeHtml(lv.fromDate) + ' to ' + escapeHtml(lv.toDate) + ' — ' + escapeHtml(lv.reason) + '</div>' +
+                                            '<div class="flex gap-1.5 pt-0.5">' +
+                                                '<button type="button" data-emp-id="' + escapeHtml(e.empId) + '" data-leave-id="' + escapeHtml(lv.id) + '" data-leave-st="approved" class="eadm-leave-act px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-500 cursor-pointer">Approve</button>' +
+                                                '<button type="button" data-emp-id="' + escapeHtml(e.empId) + '" data-leave-id="' + escapeHtml(lv.id) + '" data-leave-st="rejected" class="eadm-leave-act px-2 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-[10px] font-semibold text-red-500 cursor-pointer">Reject</button>' +
+                                            '</div>' +
+                                        '</div>';
+                                    }).join('') : '<div class="text-[11px] text-muted">No leave requests.</div>') +
+                                '</div>' +
+                                '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
+                                    '<div class="text-[10px] font-bold uppercase tracking-wider text-muted">Daily Work Logs (' + erpTs.length + ')</div>' +
+                                    (erpTs.length ? erpTs.slice(0, 6).map(function (ts) {
+                                        return '<div class="text-[11px] border-b border-line/60 pb-1 last:border-0"><span class="font-mono text-muted">' + escapeHtml(ts.date) + ' (' + escapeHtml(ts.hours) + 'h):</span> <span class="text-ink">' + escapeHtml(ts.summary) + '</span></div>';
+                                    }).join('') : '<div class="text-[11px] text-muted">No work logs yet.</div>') +
+                                '</div>' +
                             '</div>' +
                         '</div>' +
                     '</details>' +
@@ -248,7 +284,7 @@
                             '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
                                 '<div class="text-[10px] font-semibold text-muted uppercase tracking-wider">6. Hide Specific Tabs from Employee</div>' +
                                 '<div class="flex flex-wrap gap-3 text-xs">' +
-                                    ['profile', 'erp', 'kyc', 'bgv', 'payroll', 'compliance', 'it', 'tasks', 'orientation', 'offer', 'support'].map(function (tk) {
+                                    ['profile', 'kyc', 'bgv', 'payroll', 'compliance', 'it', 'tasks', 'orientation', 'offer', 'support'].map(function (tk) {
                                         return '<label class="inline-flex items-center gap-1.5 cursor-pointer text-ink"><input type="checkbox" data-emp-id="' + escapeHtml(e.empId) + '" value="' + tk + '" class="eadm-hide-tab"' + (acHidden.indexOf(tk) !== -1 ? ' checked' : '') + ' /><span>' + tk + '</span></label>';
                                     }).join('') +
                                 '</div>' +
@@ -462,6 +498,41 @@
                     forceLogoutAt: prevAc.forceLogoutAt || null
                 };
 
+                var prevErp = empObj.erpData || {};
+                var parseLines = function (elId) {
+                    return document.getElementById(elId).value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+                };
+                var nextErp = Object.assign({}, prevErp, {
+                    project: {
+                        name: document.getElementById('ePrjName-' + id).value.trim(),
+                        status: document.getElementById('ePrjStatus-' + id).value,
+                        sprint: document.getElementById('ePrjSprint-' + id).value.trim(),
+                        deadline: document.getElementById('ePrjDead-' + id).value.trim(),
+                        lead: document.getElementById('ePrjLead-' + id).value.trim(),
+                        repoUrl: document.getElementById('ePrjRepo-' + id).value.trim(),
+                        docsUrl: document.getElementById('ePrjDocs-' + id).value.trim(),
+                        brief: document.getElementById('ePrjBrief-' + id).value.trim()
+                    },
+                    shiftTiming: document.getElementById('eErpShift-' + id).value.trim(),
+                    leaveBalance: {
+                        casual: document.getElementById('eErpCl-' + id).value === '' ? null : Number(document.getElementById('eErpCl-' + id).value),
+                        sick: document.getElementById('eErpSl-' + id).value === '' ? null : Number(document.getElementById('eErpSl-' + id).value),
+                        earned: document.getElementById('eErpEl-' + id).value === '' ? null : Number(document.getElementById('eErpEl-' + id).value)
+                    },
+                    crossTeam: parseLines('eErpCross-' + id).map(function (line) {
+                        var p = line.split('|').map(function (s) { return s.trim(); });
+                        return { name: p[0] || '', role: p[1] || '', department: p[2] || '', contact: p[3] || '' };
+                    }),
+                    kpis: parseLines('eErpKpis-' + id).map(function (line) {
+                        var p = line.split('|').map(function (s) { return s.trim(); });
+                        return { metric: p[0] || '', target: p[1] || '', status: p[2] || 'Active' };
+                    }),
+                    assets: parseLines('eErpAssets-' + id).map(function (line) {
+                        var p = line.split('|').map(function (s) { return s.trim(); });
+                        return { name: p[0] || '', tag: p[1] || '' };
+                    })
+                });
+
                 var payload = {
                     newEmpId: document.getElementById('eId-' + id).value.trim(),
                     password: document.getElementById('ePass-' + id).value.trim(),
@@ -482,6 +553,7 @@
                     deferralRequest: nextDef,
                     offerData: nextOffer,
                     accessControls: nextAccess,
+                    erpData: nextErp,
                     adminRemarks: document.getElementById('eRem-' + id).value.trim(),
                     adminAction: 'Updated Employee ' + id
                 };
