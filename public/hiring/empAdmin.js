@@ -186,7 +186,7 @@
                     '</details>' +
 
                     '<details class="rounded-lg bg-canvas border border-line p-3">' +
-                        '<summary class="text-xs font-semibold text-ink cursor-pointer flex items-center justify-between gap-2"><span>Access, Lock &amp; Visibility Controls (6 Power Switches)</span>' + (ac.accountState && ac.accountState !== 'active' ? '<span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 text-[10px] font-bold">' + escapeHtml(ac.accountState) + '</span>' : (ac.readOnlyMode ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[10px] font-bold">read-only</span>' : '')) + '</summary>' +
+                        '<summary class="text-xs font-semibold text-ink cursor-pointer flex items-center justify-between gap-2"><span>Access, Lock &amp; Visibility Controls (7 Power Switches)</span>' + (ac.accountState && ac.accountState !== 'active' ? '<span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 text-[10px] font-bold">' + escapeHtml(ac.accountState) + '</span>' : (ac.readOnlyMode ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[10px] font-bold">read-only</span>' : '')) + '</summary>' +
                         '<div class="pt-3 space-y-3">' +
                             '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded bg-surface border border-line">' +
                                 '<div class="sm:col-span-4"><label class="block text-[10px] text-muted mb-1">1. Pipeline / Profile Access State</label><select id="eAcState-' + escapeHtml(e.empId) + '" class="w-full bg-canvas border border-line rounded px-2 py-1 text-xs">' +
@@ -213,10 +213,20 @@
                             '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
                                 '<div class="text-[10px] font-semibold text-muted uppercase tracking-wider">6. Hide Specific Tabs from Employee</div>' +
                                 '<div class="flex flex-wrap gap-3 text-xs">' +
-                                    ['kyc', 'bgv', 'payroll', 'compliance', 'it', 'tasks', 'orientation', 'offer', 'support'].map(function (tk) {
+                                    ['profile', 'kyc', 'bgv', 'payroll', 'compliance', 'it', 'tasks', 'orientation', 'offer', 'support'].map(function (tk) {
                                         return '<label class="inline-flex items-center gap-1.5 cursor-pointer text-ink"><input type="checkbox" data-emp-id="' + escapeHtml(e.empId) + '" value="' + tk + '" class="eadm-hide-tab"' + (acHidden.indexOf(tk) !== -1 ? ' checked' : '') + ' /><span>' + tk + '</span></label>';
                                     }).join('') +
                                 '</div>' +
+                            '</div>' +
+                            '<div class="p-2.5 rounded bg-surface border border-line space-y-1.5">' +
+                                '<label class="block text-[10px] font-semibold text-muted uppercase tracking-wider">7. Employee Portal Mode (Post-Onboarding Workspace)</label>' +
+                                '<select id="eAcEmpMode-' + escapeHtml(e.empId) + '" class="w-full bg-canvas border border-line rounded px-2 py-1.5 text-xs">' +
+                                    [
+                                        { v: 'auto', l: 'Auto (Open after all 12 pre-joining stages + Offer Acceptance)' },
+                                        { v: 'force_open', l: 'Force Open Employee Portal (Admin Override)' },
+                                        { v: 'force_lock', l: 'Keep Locked in Pre-Joining Mode (Admin Hold)' }
+                                    ].map(function (o) { return '<option value="' + o.v + '"' + ((ac.employeePortalMode || 'auto') === o.v ? ' selected' : '') + '>' + o.l + '</option>'; }).join('') +
+                                '</select>' +
                             '</div>' +
                         '</div>' +
                     '</details>' +
@@ -407,6 +417,7 @@
                     lockReason: document.getElementById('eAcReason-' + id).value.trim(),
                     readOnlyMode: document.getElementById('eAcReadOnly-' + id).checked,
                     bypassStageGates: document.getElementById('eAcBypass-' + id).checked,
+                    employeePortalMode: document.getElementById('eAcEmpMode-' + id).value,
                     accessExpiresAt: document.getElementById('eAcExpires-' + id).value,
                     holdBanner: {
                         level: document.getElementById('eAcBannerLevel-' + id).value,

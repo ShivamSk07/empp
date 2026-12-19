@@ -70,6 +70,7 @@ function createDefaultAccessControls() {
         hiddenTabs: [],
         holdBanner: { text: '', level: 'info' },
         bypassStageGates: false,
+        employeePortalMode: 'auto',
         accessExpiresAt: '',
         forceLogoutAt: null
     };

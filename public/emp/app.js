@@ -18,11 +18,13 @@
     var quizAnswers = {};
     var lastSyncSig = '';
     var syncTimer = null;
+    var _countdownTimer = null;
     var toastTimer = null;
     var _lockedSoundTimer = null;
     var _audioCtx = null;
     var SECTION_CURSOR_COLORS = {
         overview: '#6366F1',
+        profile: '#818CF8',
         kyc: '#06B6D4',
         bgv: '#8B5CF6',
         payroll: '#10B981',
@@ -205,6 +207,70 @@
         };
     }
 
+    function isEmployeePortalMode(emp) {
+        if (!emp) return false;
+        var mode = (emp.accessControls && emp.accessControls.employeePortalMode) || 'auto';
+        if (mode === 'force_open') return true;
+        if (mode === 'force_lock') return false;
+        return Boolean(computeComplianceStats(emp).day1Cleared);
+    }
+
+    function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+    function getJoiningCountdownParts(joiningDateStr) {
+        if (!joiningDateStr) return null;
+        var target = new Date(String(joiningDateStr).trim() + 'T00:00:00');
+        if (isNaN(target.getTime())) return null;
+        var diff = target.getTime() - Date.now();
+        if (diff <= 0) {
+            return { arrived: true, days: 0, hours: 0, mins: 0, secs: 0 };
+        }
+        var totalSec = Math.floor(diff / 1000);
+        var days = Math.floor(totalSec / 86400);
+        var hours = Math.floor((totalSec % 86400) / 3600);
+        var mins = Math.floor((totalSec % 3600) / 60);
+        var secs = totalSec % 60;
+        return { arrived: false, days: days, hours: hours, mins: mins, secs: secs };
+    }
+
+    function updateJoiningCountdowns() {
+        if (!empData) return;
+        var parts = getJoiningCountdownParts(empData.joiningDate);
+        document.querySelectorAll('[data-joining-countdown]').forEach(function (box) {
+            if (!parts) {
+                box.innerHTML = '<span class="text-xs text-muted">Date TBD</span>';
+                return;
+            }
+            if (parts.arrived) {
+                box.innerHTML = '<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300">&#9679; Joining Day Arrived!</span>';
+                return;
+            }
+            box.innerHTML =
+                '<div class="grid grid-cols-4 gap-2 text-center tabular-nums">' +
+                    '<div class="px-2.5 py-2 rounded-xl bg-canvas border border-line"><div class="text-base sm:text-lg font-bold text-ink">' + pad2(parts.days) + '</div><div class="text-[9px] uppercase tracking-wider text-muted font-semibold">Days</div></div>' +
+                    '<div class="px-2.5 py-2 rounded-xl bg-canvas border border-line"><div class="text-base sm:text-lg font-bold text-ink">' + pad2(parts.hours) + '</div><div class="text-[9px] uppercase tracking-wider text-muted font-semibold">Hrs</div></div>' +
+                    '<div class="px-2.5 py-2 rounded-xl bg-canvas border border-line"><div class="text-base sm:text-lg font-bold text-ink">' + pad2(parts.mins) + '</div><div class="text-[9px] uppercase tracking-wider text-muted font-semibold">Min</div></div>' +
+                    '<div class="px-2.5 py-2 rounded-xl bg-canvas border border-line"><div class="text-base sm:text-lg font-bold text-[var(--brand)]">' + pad2(parts.secs) + '</div><div class="text-[9px] uppercase tracking-wider text-muted font-semibold">Sec</div></div>' +
+                '</div>';
+        });
+    }
+
+    function ensureCountdownTimer() {
+        updateJoiningCountdowns();
+        if (_countdownTimer) clearInterval(_countdownTimer);
+        _countdownTimer = setInterval(updateJoiningCountdowns, 1000);
+    }
+
+    function renderJoiningCountdownCard(joiningDateStr) {
+        return '<div class="e-card p-5 space-y-3">' +
+            '<div class="flex items-center justify-between gap-2">' +
+                '<div><h2 class="text-sm font-bold text-ink">Joining Countdown</h2><p class="text-[11px] text-muted">Target Date: <strong class="text-ink">' + escapeHtml(joiningDateStr || 'TBD') + '</strong></p></div>' +
+                '<span class="px-2 py-0.5 rounded-full bg-[var(--brand-soft)] text-[var(--brand)] text-[10px] font-semibold">Live</span>' +
+            '</div>' +
+            '<div data-joining-countdown="1"></div>' +
+        '</div>';
+    }
+
     function getAccessState(emp) {
         var ac = (emp && emp.accessControls) || {};
         var st = ac.accountState || 'active';
@@ -252,9 +318,32 @@
             if (mobMenuBtn) { mobMenuBtn.disabled = false; }
             document.querySelectorAll('.emp-nav-btn[data-etab], .emp-sheet-nav[data-etab]').forEach(function (b) {
                 var t = b.getAttribute('data-etab');
+                var empMode = isEmployeePortalMode(empData);
+                var hideForMode = false;
+                if (b.closest('#empTopNav')) {
+                    hideForMode = empMode ? (t === 'kyc' || t === 'bgv') : (t === 'profile' || t === 'payroll');
+                } else if (b.closest('#empMobileDock')) {
+                    hideForMode = empMode ? (t === 'kyc') : (t === 'profile');
+                } else if (b.closest('#empMobileSheet')) {
+                    hideForMode = !empMode && t === 'profile';
+                }
                 b.disabled = false;
-                b.style.display = hidden.indexOf(t) !== -1 ? 'none' : '';
+                b.classList.remove('hidden');
+                b.style.display = (hidden.indexOf(t) !== -1 || hideForMode) ? 'none' : '';
             });
+            var topNavLabels = isEmployeePortalMode(empData)
+                ? { overview: 'Workspace', profile: 'My Profile', tasks: 'My Tasks', payroll: 'Payroll', offer: 'Offer & Docs', support: 'Help Desk' }
+                : { overview: 'Overview', kyc: 'KYC', bgv: 'BGV', tasks: 'Tasks', offer: 'Offer', support: 'Help Desk' };
+            if (topNav) {
+                topNav.querySelectorAll('.emp-nav-btn[data-etab]').forEach(function (b) {
+                    var k = b.getAttribute('data-etab');
+                    if (topNavLabels[k]) b.textContent = topNavLabels[k];
+                });
+            }
+            var mobOv = mobDock ? mobDock.querySelector('.emp-nav-btn[data-etab="overview"] span:last-child') : null;
+            if (mobOv) mobOv.textContent = isEmployeePortalMode(empData) ? 'Workspace' : 'Overview';
+            var sheetTitle = document.getElementById('empMobileSheetTitle');
+            if (sheetTitle) sheetTitle.textContent = isEmployeePortalMode(empData) ? 'Employee Workspace & Records' : 'All Onboarding Sections';
             if (hidden.indexOf(activeTab) !== -1) {
                 activeTab = 'overview';
             }
@@ -302,7 +391,7 @@
         var setTxt = function (id, v) { var el = document.getElementById(id); if (el && v) el.textContent = v; };
         setTxt('empLoginBrand', empConfig.brandName);
         setTxt('empAppBrand', empConfig.brandName);
-        setTxt('empAppBadge', empConfig.portalTitle);
+        setTxt('empAppBadge', isEmployeePortalMode(empData) ? 'Employee Workspace' : empConfig.portalTitle);
         var bar = document.getElementById('empAnnouncementBar');
         if (bar) {
             var ac = (empData && empData.accessControls) || {};
@@ -460,6 +549,7 @@
         }
 
         if (activeTab === 'overview') renderOverview(el);
+        else if (activeTab === 'profile') renderProfileTab(el);
         else if (activeTab === 'kyc') renderKycTab(el);
         else if (activeTab === 'bgv') renderBgvTab(el);
         else if (activeTab === 'payroll') renderPayrollTab(el);
@@ -507,6 +597,10 @@
     /* ---------------- TAB 1: OVERVIEW ---------------- */
     function renderOverview(el) {
         var e = empData;
+        if (isEmployeePortalMode(e)) {
+            renderEmployeeWorkspace(el);
+            return;
+        }
         var stats = computeComplianceStats(e);
         var r = 30, circ = 2 * Math.PI * r, off = circ * (1 - stats.pct / 100);
         var stMap = e.stageStatuses || {};
@@ -597,6 +691,8 @@
 
                 (e.adminRemarks ? '<div class="e-card p-4 flex items-start gap-3 text-xs text-ink" style="background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.25);"><span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 font-bold text-[10px] shrink-0">Note</span><div>' + escapeHtml(e.adminRemarks) + '</div></div>' : '') +
 
+                renderJoiningCountdownCard(e.joiningDate) +
+
                 '<!-- Spotlight + Dual KYC Bento Row -->' +
                 '<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
                     nextBanner +
@@ -646,6 +742,8 @@
                     '</div>' +
 
                     '<div class="lg:col-span-5 space-y-4">' +
+                        renderJoiningCountdownCard(e.joiningDate) +
+
                         '<div class="e-card p-5 space-y-3">' +
                             '<h2 class="text-sm font-bold text-ink">Support &amp; Contacts</h2>' +
                             '<div class="space-y-2 text-xs">' +
@@ -687,6 +785,198 @@
                 playUiSound('send');
                 showToast('Joining date request submitted.');
             } catch (err) { showToast(err.message || 'Failed.'); }
+        });
+        ensureCountdownTimer();
+    }
+
+    /* ---------------- EMPLOYEE PORTAL WORKSPACE (POST-ONBOARDING) ---------------- */
+    function renderEmployeeWorkspace(el) {
+        var e = empData;
+        var initials = String(e.fullName || 'EM').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || 'EM';
+        var prov = e.itProvisioning || {};
+        var provItems = [
+            { k: 'officialEmail', label: 'Official Email' },
+            { k: 'githubOrg', label: 'GitHub Org Invite' },
+            { k: 'projectRepo', label: 'Project Repo Access' },
+            { k: 'erpTool', label: 'ERP / Task Tool' },
+            { k: 'digitalId', label: 'Digital Employee ID' }
+        ];
+        var tasks = Array.isArray(e.tasksData) ? e.tasksData : [];
+        var tasksDone = tasks.filter(function (t) { return t.status === 'verified' || t.status === 'completed'; }).length;
+        var off = e.offerData || {};
+        var orient = e.orientationData || {};
+        var stMap = e.stageStatuses || {};
+        var stageTabMap = {
+            s1_kyc: 'kyc', s2_bgv: 'bgv', s3_refs: 'bgv', s4_payroll: 'payroll',
+            s5_legal: 'compliance', s6_quiz: 'compliance', s7_hardware: 'it', s8_infosec: 'it',
+            s9_tasks: 'tasks', s10_orientation: 'orientation', s11_clearance: 'overview', s12_offer: 'offer'
+        };
+
+        el.innerHTML =
+            '<div class="space-y-5 anim-enter">' +
+                '<!-- Active Employee Hero Banner -->' +
+                '<div class="rounded-[24px] p-6 sm:p-7 text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6" style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #312E81 100%);">' +
+                    '<div class="flex items-start sm:items-center gap-4 min-w-0">' +
+                        '<div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center text-base sm:text-lg font-bold tracking-tight text-emerald-200 shrink-0">' + escapeHtml(initials) + '</div>' +
+                        '<div class="space-y-1.5 min-w-0">' +
+                            '<div class="flex flex-wrap items-center gap-2">' +
+                                '<span class="px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-400/35 text-[10px] font-semibold text-emerald-200">&#9679; Active Employee</span>' +
+                                '<span class="px-2.5 py-0.5 rounded-full bg-white/12 border border-white/15 text-[10px] font-semibold tracking-wide tabular-nums">' + escapeHtml(e.empId) + '</span>' +
+                                '<span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-medium text-white/85">' + escapeHtml(e.department || 'Engineering') + ' &middot; ' + escapeHtml(e.workMode || 'Remote') + '</span>' +
+                            '</div>' +
+                            '<h1 class="text-xl sm:text-2xl font-bold tracking-[-0.02em] truncate">Welcome, ' + escapeHtml(e.fullName) + '</h1>' +
+                            '<div class="text-xs text-white/75">' + escapeHtml(e.role) + ' &middot; Joined <strong class="text-white">' + escapeHtml(e.joiningDate) + '</strong> &middot; Manager: <strong class="text-white">' + escapeHtml(e.reportingManager || 'Assigned') + '</strong></div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md shrink-0 self-start lg:self-auto">' +
+                        '<div>' +
+                            '<div class="text-[10px] uppercase tracking-wider text-emerald-300 font-semibold">100% Onboarded</div>' +
+                            '<div class="text-sm font-bold text-white">Employee Workspace</div>' +
+                        '</div>' +
+                        '<button type="button" data-jump-tab="profile" class="emp-jump-btn px-3.5 py-2 rounded-full bg-white text-[#09090B] hover:bg-[#E4E4E7] text-xs font-semibold cursor-pointer">Digital ID &rarr;</button>' +
+                    '</div>' +
+                '</div>' +
+
+                (e.adminRemarks ? '<div class="e-card p-4 flex items-start gap-3 text-xs text-ink" style="background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.25);"><span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 font-bold text-[10px] shrink-0">Note</span><div>' + escapeHtml(e.adminRemarks) + '</div></div>' : '') +
+
+                '<!-- Quick Workspace Shortcuts -->' +
+                '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">' +
+                    [
+                        { tab: 'profile', title: 'My Profile & ID', sub: 'Edit bio & links' },
+                        { tab: 'tasks', title: 'My Tasks', sub: tasksDone + '/' + tasks.length + ' Verified' },
+                        { tab: 'payroll', title: 'Payroll & Bank', sub: 'Tax & payout info' },
+                        { tab: 'it', title: 'IT & InfoSec', sub: 'Hardware & GitHub' },
+                        { tab: 'offer', title: 'Offer Letter', sub: off.accepted ? 'Digitally Signed' : 'View Letter' },
+                        { tab: 'support', title: 'Help Desk', sub: empTickets.length + ' Ticket(s)' }
+                    ].map(function (c) {
+                        return '<button type="button" data-jump-tab="' + c.tab + '" class="emp-jump-btn e-card e-card-interactive p-4 text-left cursor-pointer">' +
+                            '<div class="text-xs font-bold text-ink">' + c.title + '</div>' +
+                            '<div class="text-[11px] text-muted mt-1">' + escapeHtml(c.sub) + '</div>' +
+                        '</button>';
+                    }).join('') +
+                '</div>' +
+
+                '<!-- Employee Workspace Bento Grid -->' +
+                '<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
+                    '<div class="lg:col-span-7 space-y-4">' +
+                        '<div class="e-card p-5 space-y-3.5">' +
+                            '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">IT Access &amp; Workspace Tools</h2><span class="text-[11px] text-muted">Provisioning Status</span></div>' +
+                            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+                                provItems.map(function (it) {
+                                    var val = prov[it.k] || 'pending';
+                                    return '<div class="flex items-center justify-between text-xs p-3 rounded-2xl bg-canvas border border-line"><span class="text-ink font-medium">' + it.label + '</span><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ' + getStageBadgeClass(val) + '">' + escapeHtml(val) + '</span></div>';
+                                }).join('') +
+                            '</div>' +
+                        '</div>' +
+
+                        '<div class="e-card p-5 space-y-3">' +
+                            '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Employment Summary</h2><button type="button" data-jump-tab="offer" class="emp-jump-btn text-xs font-semibold text-[var(--brand)] hover:underline cursor-pointer">View Offer &rarr;</button></div>' +
+                            '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">' +
+                                '<div class="p-3 rounded-2xl bg-canvas border border-line"><div class="text-[10px] text-muted">Compensation</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.compensation) + '</div></div>' +
+                                '<div class="p-3 rounded-2xl bg-canvas border border-line"><div class="text-[10px] text-muted">Probation</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.probationPeriod || '3 Months') + '</div></div>' +
+                                '<div class="p-3 rounded-2xl bg-canvas border border-line"><div class="text-[10px] text-muted">Notice Period</div><div class="font-semibold text-ink mt-0.5">' + escapeHtml(e.noticePeriod || '30 Days') + '</div></div>' +
+                            '</div>' +
+                            (orient.meetingLink ? '<div class="p-3 rounded-2xl bg-canvas border border-line flex items-center justify-between gap-2 text-xs"><div><span class="text-muted">Team / Orientation Link:</span> <strong class="text-ink">' + escapeHtml((orient.date || '') + ' ' + (orient.time || '')) + '</strong></div><a href="' + escapeHtml(normalizeUrl(orient.meetingLink)) + '" target="_blank" rel="noopener noreferrer" class="text-[var(--brand)] font-semibold hover:underline">Open Link &rarr;</a></div>' : '') +
+                        '</div>' +
+
+                        '<div class="e-card p-5 space-y-3">' +
+                            '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Recent Activity</h2><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-canvas border border-line text-muted">Live</span></div>' +
+                            (empLogs.length
+                                ? '<div class="divide-y divide-line">' + empLogs.slice(0, 6).map(function (lg) {
+                                    var dt = lg.createdAt ? new Date(lg.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+                                    return '<div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs"><div class="flex items-center gap-2.5 min-w-0"><span class="w-2 h-2 rounded-full bg-[var(--brand)] shrink-0"></span><div class="min-w-0 truncate"><span class="font-semibold text-ink">' + escapeHtml(lg.action) + '</span>' + (lg.detail ? ' <span class="text-muted">— ' + escapeHtml(lg.detail) + '</span>' : '') + '</div></div><span class="text-[10px] text-muted shrink-0 tabular-nums">' + escapeHtml(dt) + '</span></div>';
+                                  }).join('') + '</div>'
+                                : '<div class="text-xs text-muted py-2">No recent activity yet.</div>') +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="lg:col-span-5 space-y-4">' +
+                        renderJoiningCountdownCard(e.joiningDate) +
+
+                        '<div class="e-card p-5 space-y-3">' +
+                            '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Reporting &amp; Support Contacts</h2><button type="button" data-jump-tab="support" class="emp-jump-btn text-xs font-semibold text-[var(--brand)] hover:underline cursor-pointer">Open Help Desk &rarr;</button></div>' +
+                            '<div class="space-y-2 text-xs">' +
+                                '<div class="flex items-center justify-between p-3 rounded-2xl bg-canvas border border-line"><span class="text-muted">Reporting Manager</span><strong class="text-ink">' + escapeHtml(e.reportingManager || 'Engineering Lead') + '</strong></div>' +
+                                '<div class="flex items-center justify-between p-3 rounded-2xl bg-canvas border border-line"><span class="text-muted">HR Coordinator</span><strong class="text-ink">' + escapeHtml(e.hrCoordinator || 'Vforever People Desk') + '</strong></div>' +
+                                '<div class="flex items-center justify-between p-3 rounded-2xl bg-canvas border border-line"><span class="text-muted">IT Operations</span><strong class="text-ink">' + escapeHtml(e.itLead || 'Vforever IT Operations') + '</strong></div>' +
+                            '</div>' +
+                        '</div>' +
+
+                        '<div class="e-card p-5 space-y-3">' +
+                            '<div class="flex items-center justify-between"><h2 class="text-sm font-bold text-ink">Verified Onboarding Records</h2><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">12/12 Done</span></div>' +
+                            '<div class="grid grid-cols-2 gap-2">' +
+                                stageDefs.map(function (sd) {
+                                    var st = (stMap[sd.key] && stMap[sd.key].status) || 'verified';
+                                    return '<button type="button" data-jump-tab="' + (stageTabMap[sd.key] || 'overview') + '" class="emp-jump-btn text-left p-2.5 rounded-xl bg-canvas border border-line hover:border-[var(--brand)]/40 cursor-pointer flex items-center gap-2">' +
+                                        '<span class="text-[10px] font-bold text-emerald-400 shrink-0">&#10003;</span>' +
+                                        '<span class="text-[11px] font-medium text-ink truncate">' + escapeHtml(sd.title) + '</span>' +
+                                    '</button>';
+                                }).join('') +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        ensureCountdownTimer();
+    }
+
+    /* ---------------- EMPLOYEE PROFILE & DIGITAL ID TAB ---------------- */
+    function renderProfileTab(el) {
+        var e = empData;
+        var initials = String(e.fullName || 'EM').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || 'EM';
+        var prov = e.itProvisioning || {};
+
+        el.innerHTML =
+            '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 anim-enter">' +
+                '<div class="lg:col-span-5 space-y-4">' +
+                    '<div class="rounded-[24px] p-6 text-white shadow-lg space-y-5" style="background: linear-gradient(135deg, #111629 0%, #1E2542 55%, #312E81 100%);">' +
+                        '<div class="flex items-center justify-between">' +
+                            '<span class="text-[10px] font-bold uppercase tracking-widest text-white/70">Vforever Digital ID</span>' +
+                            '<span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ' + getStageBadgeClass(prov.digitalId || 'pending') + '">ID: ' + escapeHtml(prov.digitalId || 'pending') + '</span>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-4">' +
+                            '<div class="w-16 h-16 rounded-2xl bg-white/12 border border-white/20 flex items-center justify-center text-xl font-bold shrink-0">' + escapeHtml(initials) + '</div>' +
+                            '<div class="min-w-0">' +
+                                '<h1 class="text-lg font-bold truncate">' + escapeHtml(e.fullName) + '</h1>' +
+                                '<div class="text-xs text-white/80 truncate">' + escapeHtml(e.role) + '</div>' +
+                                '<div class="text-[11px] font-mono text-indigo-200 mt-0.5">' + escapeHtml(e.empId) + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-white/15 text-xs">' +
+                            '<div><div class="text-[10px] text-white/60">Department</div><div class="font-semibold">' + escapeHtml(e.department || 'Engineering') + '</div></div>' +
+                            '<div><div class="text-[10px] text-white/60">Work Mode</div><div class="font-semibold">' + escapeHtml(e.workMode || 'Remote') + '</div></div>' +
+                            '<div><div class="text-[10px] text-white/60">Joining Date</div><div class="font-semibold">' + escapeHtml(e.joiningDate) + '</div></div>' +
+                            '<div><div class="text-[10px] text-white/60">Manager</div><div class="font-semibold">' + escapeHtml(e.reportingManager || 'Assigned') + '</div></div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+
+                '<div class="lg:col-span-7 e-card p-6 space-y-4">' +
+                    '<div><h2 class="text-base font-bold text-ink">Personal &amp; Workspace Profile</h2><p class="text-xs text-muted mt-0.5">Keep your contact details, links, and bio up to date.</p></div>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">' +
+                        '<div><label class="block text-[11px] text-muted mb-1">Email</label><input id="epEmail" type="email" value="' + escapeHtml(e.email || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 outline-none" /></div>' +
+                        '<div><label class="block text-[11px] text-muted mb-1">Phone</label><input id="epPhone" type="text" value="' + escapeHtml(e.phone || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 outline-none" /></div>' +
+                        '<div><label class="block text-[11px] text-muted mb-1">City</label><input id="epCity" type="text" value="' + escapeHtml(e.city || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 outline-none" /></div>' +
+                        '<div><label class="block text-[11px] text-muted mb-1">GitHub URL</label><input id="epGithub" type="url" value="' + escapeHtml(e.github || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 outline-none" /></div>' +
+                        '<div><label class="block text-[11px] text-muted mb-1">LinkedIn URL</label><input id="epLinkedin" type="url" value="' + escapeHtml(e.linkedin || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 outline-none" /></div>' +
+                        '<div><label class="block text-[11px] text-muted mb-1">Portfolio URL</label><input id="epPortfolio" type="url" value="' + escapeHtml(e.portfolio || '') + '" class="w-full bg-canvas border border-line rounded-lg px-3 py-2 outline-none" /></div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[11px] text-muted mb-1">Bio / Role Summary</label><textarea id="epBio" rows="3" class="w-full bg-canvas border border-line rounded-lg p-3 outline-none">' + escapeHtml(e.bio || '') + '</textarea></div>' +
+                    '</div>' +
+                    '<div class="flex justify-end"><button type="button" id="epSaveProfileBtn" class="px-5 py-2.5 rounded-full brand-grad text-xs font-semibold cursor-pointer">Save Profile</button></div>' +
+                '</div>' +
+            '</div>';
+
+        document.getElementById('epSaveProfileBtn').addEventListener('click', function () {
+            saveEmployee({
+                email: document.getElementById('epEmail').value.trim(),
+                phone: document.getElementById('epPhone').value.trim(),
+                city: document.getElementById('epCity').value.trim(),
+                github: document.getElementById('epGithub').value.trim(),
+                linkedin: document.getElementById('epLinkedin').value.trim(),
+                portfolio: document.getElementById('epPortfolio').value.trim(),
+                bio: document.getElementById('epBio').value.trim(),
+                activityAction: 'Updated Employee Profile'
+            }, 'Employee profile saved.');
         });
     }
 
@@ -1476,6 +1766,7 @@
         activeEmpId = null;
         empData = null;
         if (syncTimer) clearInterval(syncTimer);
+        if (_countdownTimer) { clearInterval(_countdownTimer); _countdownTimer = null; }
         try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
         document.getElementById('empAppShell').style.display = 'none';
         document.getElementById('empLoginScreen').style.display = 'flex';
@@ -1581,13 +1872,23 @@
         };
         var renderCmd = function (q) {
             var hidden = (empData && empData.accessControls && Array.isArray(empData.accessControls.hiddenTabs)) ? empData.accessControls.hiddenTabs : [];
-            var tabs = [
-                { id: 'overview', label: 'Overview (12-Stage Pipeline)' }, { id: 'kyc', label: 'Stage 01: Primary KYC' },
-                { id: 'bgv', label: 'Stages 02–03: BGV & References' }, { id: 'payroll', label: 'Stage 04: Payroll & Tax' },
-                { id: 'compliance', label: 'Stages 05–06: Legal & Policy Quiz' }, { id: 'it', label: 'Stages 07–08: IT & InfoSec Audit' },
-                { id: 'tasks', label: 'Stage 09: Pre-Joining Tasks' }, { id: 'orientation', label: 'Stage 10: Orientation Call' },
-                { id: 'offer', label: 'Stage 12: Final Offer Letter' }, { id: 'support', label: 'Help Desk' }
-            ].filter(function (x) { return hidden.indexOf(x.id) === -1 && (!q || x.label.toLowerCase().indexOf(q.toLowerCase()) !== -1); });
+            var tabs = isEmployeePortalMode(empData)
+                ? [
+                    { id: 'overview', label: 'Employee Workspace (Home)' }, { id: 'profile', label: 'My Profile & Digital ID' },
+                    { id: 'tasks', label: 'My Tasks & Deliverables' }, { id: 'payroll', label: 'Payroll & Bank Details' },
+                    { id: 'offer', label: 'Offer Letter & Docs' }, { id: 'support', label: 'HR & IT Help Desk' },
+                    { id: 'it', label: 'IT & InfoSec Record' }, { id: 'compliance', label: 'Legal & Policy Record' },
+                    { id: 'kyc', label: 'KYC Record (Stage 01)' }, { id: 'bgv', label: 'BGV & Refs Record (Stages 02–03)' },
+                    { id: 'orientation', label: 'Orientation Record (Stage 10)' }
+                  ]
+                : [
+                    { id: 'overview', label: 'Overview (12-Stage Pipeline)' }, { id: 'kyc', label: 'Stage 01: Primary KYC' },
+                    { id: 'bgv', label: 'Stages 02–03: BGV & References' }, { id: 'payroll', label: 'Stage 04: Payroll & Tax' },
+                    { id: 'compliance', label: 'Stages 05–06: Legal & Policy Quiz' }, { id: 'it', label: 'Stages 07–08: IT & InfoSec Audit' },
+                    { id: 'tasks', label: 'Stage 09: Pre-Joining Tasks' }, { id: 'orientation', label: 'Stage 10: Orientation Call' },
+                    { id: 'offer', label: 'Stage 12: Final Offer Letter' }, { id: 'support', label: 'Help Desk' }
+                  ];
+            tabs = tabs.filter(function (x) { return hidden.indexOf(x.id) === -1 && (!q || x.label.toLowerCase().indexOf(q.toLowerCase()) !== -1); });
             var list = document.getElementById('empCmdList');
             list.innerHTML = tabs.map(function (t) {
                 return '<button type="button" data-cid="' + t.id + '" class="ecmd-item w-full px-4 py-2.5 text-left text-xs font-medium text-ink hover:bg-canvas cursor-pointer">' + t.label + '</button>';
