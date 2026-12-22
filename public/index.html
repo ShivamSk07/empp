@@ -956,20 +956,6 @@ function fanM(ox,oy,ang,yaw,z){
 }
 function scene(tau,introT){
   const P=portrait(); const out=[];
-  // Dedicated calm ambient WebGL scene for mobile (never rushed, never clipped)
-  if(P){
-    const maxS=Math.max(1,document.documentElement.scrollHeight-lastH);
-    const pScroll=clamp(scrollY/maxS,0,1);
-    const t=gTime;
-    const yCenter=0.40+Math.sin(pScroll*Math.PI)*0.07+Math.sin(t*0.28)*0.025;
-    const xCenter=Math.sin(pScroll*Math.PI*1.6+t*0.18)*0.08;
-    const r0=0.22+pScroll*0.10+Math.sin(t*0.35)*0.015;
-    const r1=0.68+pScroll*0.18+Math.cos(t*0.25)*0.03;
-    out.push({set:IRIS,mode:2,
-      M:M.chain(M.tr(xCenter,wy(yCenter),-0.35-pScroll*0.45),M.rx(0.66+pScroll*0.28+Math.sin(t*0.22)*0.06),M.rz(t*0.045+pScroll*Math.PI*0.85)),
-      p0:[r0,r1,0.34,0.48],p1:[0,0,0,0],rev:1,fill:0.92,alpha:0.86-pScroll*0.22,cut:[-1,1,1,0],width:1.75,beads:0});
-    return {objs:out, glow:[(0.5+xCenter*0.4)*W,yCenter*H,0.22,0.008], glow2:[0,0,0,0.02], bokeh:0.55};
-  }
   const grow = RM?1:TR.aGrow(introT);           // strands lengthen from the edge, reel f6–f40
   const fill = RM?1:lerp(0.3,1,eo(clamp((introT-0.3)/1.7)));
   const settle = RM?1:seg(introT,1.9,3.0);                 // reel 2.0–3.0 s: far part dims behind a soft edge
@@ -1054,7 +1040,8 @@ function drawObj(o){
 function blur(src,dst,dx,dy){gl.bindFramebuffer(gl.FRAMEBUFFER,dst.f);gl.viewport(0,0,dst.w,dst.h);gl.useProgram(pBl);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src.t);gl.uniform1i(pBl.u.uT,0);gl.uniform2f(pBl.u.uD,dx/src.w,dy/src.h);gl.bindVertexArray(vaoQ);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
 function render(st,time,story){
   gTime=time;
-  VP=M.mul(M.persp(FOV,W/H,0.05,60),M.tr(0,0,-CAMZ));
+  const mobCrop=(W<H)?clamp(0.95/(W/H),1.0,1.42):1.0;
+  VP=M.mul(M.persp(FOV,W/H,0.05,60),M.tr(0,0,-CAMZ*mobCrop));
   gl.bindFramebuffer(gl.FRAMEBUFFER,fS.f); gl.viewport(0,0,W,H);
   gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE);
@@ -1118,7 +1105,12 @@ function frame(now){
   if(Math.abs(target-sSm)<0.0004) sSm=target;
   if(portrait()){
     navEls.forEach(e=>{if(e.style.opacity!=='1') e.style.opacity=1;});
-    if(gl&&pS) render(scene(0,9),now/1000,0);
+    // Scrub the exact desktop WebGL fiber sequence smoothly across the full mobile page height
+    const maxS=Math.max(1,document.documentElement.scrollHeight-lastH);
+    const pScroll=clamp(scrollY/maxS,0,1);
+    const mobTau=lerp(3.2,20.4,pScroll);
+    const mobIntroT=Math.min(4,(now-t0)/1000+0.6);
+    if(gl&&pS) render(scene(mobTau,mobIntroT),now/1000,pScroll*END);
     requestAnimationFrame(frame);
     return;
   }
