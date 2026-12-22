@@ -245,17 +245,35 @@ body{overflow-x:hidden}
   .vf-phase::before{top:-7px}
   .vf-contact-grid{grid-template-columns:1fr;gap:48px}
 }
+/* Dedicated mobile-only intro (hidden on desktop) */
+#mobIntro{display:none}
+.mob-hero{min-height:92vh;min-height:92svh;display:flex;flex-direction:column;justify-content:flex-end;padding:92px 20px calc(38px + env(safe-area-inset-bottom));position:relative}
+.mob-hero .eyebrow{margin-bottom:16px}
+.mob-hero h1{font-size:clamp(34px,9.6vw,50px);font-weight:400;letter-spacing:-.025em;line-height:1.06;color:var(--ink)}
+.mob-hero .mob-lead{margin-top:16px;font-size:15px;line-height:1.58;color:var(--grey);max-width:440px}
+.mob-btns{display:flex;flex-direction:column;gap:11px;margin-top:28px}
+.mob-btns .btn{width:100%;height:48px;min-height:48px;justify-content:center;font-size:11.5px}
+.mob-btns .btn.pri{justify-content:space-between;padding:0 9px 0 22px}
+.mob-btns .btn.pri b{width:32px;height:32px;font-size:18px}
+.mob-scroll{margin-top:28px;display:flex;align-items:center;gap:10px;font-size:10px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:rgba(245,244,247,.46)}
+.mob-scroll i{display:block;width:24px;height:1px;background:var(--gold);opacity:.7}
+
+.mob-chapter{padding:56px 20px;border-top:1px solid rgba(255,240,215,.08)}
+.mob-chapter .eyebrow{margin-bottom:14px}
+.mob-chapter h2{font-size:clamp(26px,7.4vw,34px);font-weight:400;letter-spacing:-.022em;line-height:1.12;color:var(--ink)}
+.mob-chapter p{margin-top:14px;font-size:14.5px;line-height:1.6;color:var(--grey)}
+.mob-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px;padding-top:22px;border-top:1px solid rgba(231,189,100,.24)}
+.mob-metrics div strong{display:block;font-size:20px;font-weight:400;letter-spacing:-.02em;color:var(--gold)}
+.mob-metrics div small{display:block;margin-top:4px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:rgba(245,244,247,.52);line-height:1.3}
+
 @media (max-width:820px),(max-aspect-ratio:1/1){
   .nav-toggle{display:flex}
-  .h .ln{white-space:normal}
-  #hero,#secB,#secC{max-width:100%;left:20px;right:20px}
-  #hero{bottom:calc(max(10vh,54px) + env(safe-area-inset-bottom))}
-  #secB{bottom:calc(max(9vh,50px) + env(safe-area-inset-bottom))}
-  #secC{bottom:calc(max(10vh,54px) + env(safe-area-inset-bottom));padding:0}
-  #hero .btns{flex-wrap:wrap;gap:12px}
+  #track,#hero,#secB,#secC{display:none !important}
+  #mobIntro{display:block;position:relative;z-index:15;background:linear-gradient(180deg,rgba(14,9,4,.18) 0%,rgba(14,9,4,.32) 55%,rgba(14,9,4,.52) 100%)}
+  #stage{z-index:1}
   .btn{min-height:44px}
-  #vfSections{margin-top:0;background:linear-gradient(180deg,rgba(14,9,4,0) 0%,rgba(14,9,4,.52) 6%,rgba(14,9,4,.72) 28%,rgba(14,9,4,.84) 100%)}
-  .vf-partner{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,9,4,.42)}
+  #vfSections{margin-top:0;background:linear-gradient(180deg,rgba(14,9,4,.52) 0%,rgba(14,9,4,.68) 28%,rgba(14,9,4,.84) 100%)}
+  .vf-partner{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,9,4,.44)}
   .vf-footer{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,9,4,.92)}
 }
 @media (max-width:600px){
@@ -325,6 +343,37 @@ body{overflow-x:hidden}
   <section class="blk" id="secC">
     <div class="eyebrow" data-scr="GLOBAL DELIVERY"><i></i><span>GLOBAL DELIVERY</span></div>
     <h2 class="h" data-lines="Precision Software|Built for Scale"><span class="ln">Precision Software</span><span class="ln">Built for Scale</span></h2>
+  </section>
+</div>
+
+<!-- Dedicated Mobile-Only Hero & Story (normal flow, zero rushed scroll-scrub) -->
+<div id="mobIntro">
+  <section class="mob-hero">
+    <div class="eyebrow"><i></i><span>ENTERPRISE ENGINEERING</span></div>
+    <h1>Next-Generation Digital Systems</h1>
+    <p class="mob-lead">We architect, build and scale mission-critical software, cloud infrastructure and AI platforms for global enterprises.</p>
+    <div class="mob-btns">
+      <a class="btn pri" href="#services"><span>OUR SERVICES</span><b>+</b></a>
+      <a class="btn sec" href="#contact">CONTACT US</a>
+    </div>
+    <div class="mob-scroll"><i></i><span>SCROLL TO EXPLORE</span></div>
+  </section>
+
+  <section class="mob-chapter">
+    <div class="eyebrow"><i></i><span>ABOUT VFOREVER</span></div>
+    <h2>Engineering Depth. Enterprise Reliability.</h2>
+    <p>From distributed cloud architecture to production AI pipelines &mdash; we deliver high-assurance technology services built for scale.</p>
+    <div class="mob-metrics">
+      <div><strong>24/7</strong><small>SRE Assurance</small></div>
+      <div><strong>99.9%</strong><small>Uptime Design</small></div>
+      <div><strong>Global</strong><small>Cloud Delivery</small></div>
+    </div>
+  </section>
+
+  <section class="mob-chapter">
+    <div class="eyebrow"><i></i><span>GLOBAL DELIVERY</span></div>
+    <h2>Precision Software Built for Scale</h2>
+    <p>Structured delivery pods, cloud-native governance, and zero-trust security engineered to move seamlessly from blueprint to production.</p>
   </section>
 </div>
 
@@ -539,7 +588,7 @@ const END=MAP_S[MAP_S.length-1];
 function storyToTau(s){ for(let i=0;i<MAP_S.length-1;i++){ if(s<=MAP_S[i+1]) return lerp(MAP_T[i],MAP_T[i+1],(s-MAP_S[i])/(MAP_S[i+1]-MAP_S[i])); } return MAP_T[MAP_T.length-1]; }
 let K=1, lastW=innerWidth, lastH=innerHeight;
 const track_el=$('#track');
-function sizeTrack(){const h=lastH; K=h*(innerWidth<=820?0.18:0.22); track_el.style.height=(END*K+h)+'px';}
+function sizeTrack(){const h=lastH; if(innerWidth<=820||innerWidth/h<1){K=1; track_el.style.height='0px'; return;} K=h*0.22; track_el.style.height=(END*K+h)+'px';}
 sizeTrack();
 
 /* ---------- text scramble (reel: glyphs resolve left to right, ~0.028 s per glyph) ---------- */
@@ -907,6 +956,20 @@ function fanM(ox,oy,ang,yaw,z){
 }
 function scene(tau,introT){
   const P=portrait(); const out=[];
+  // Dedicated calm ambient WebGL scene for mobile (never rushed, never clipped)
+  if(P){
+    const maxS=Math.max(1,document.documentElement.scrollHeight-lastH);
+    const pScroll=clamp(scrollY/maxS,0,1);
+    const t=gTime;
+    const yCenter=0.40+Math.sin(pScroll*Math.PI)*0.07+Math.sin(t*0.28)*0.025;
+    const xCenter=Math.sin(pScroll*Math.PI*1.6+t*0.18)*0.08;
+    const r0=0.22+pScroll*0.10+Math.sin(t*0.35)*0.015;
+    const r1=0.68+pScroll*0.18+Math.cos(t*0.25)*0.03;
+    out.push({set:IRIS,mode:2,
+      M:M.chain(M.tr(xCenter,wy(yCenter),-0.35-pScroll*0.45),M.rx(0.66+pScroll*0.28+Math.sin(t*0.22)*0.06),M.rz(t*0.045+pScroll*Math.PI*0.85)),
+      p0:[r0,r1,0.34,0.48],p1:[0,0,0,0],rev:1,fill:0.92,alpha:0.86-pScroll*0.22,cut:[-1,1,1,0],width:1.75,beads:0});
+    return {objs:out, glow:[(0.5+xCenter*0.4)*W,yCenter*H,0.22,0.008], glow2:[0,0,0,0.02], bokeh:0.55};
+  }
   const grow = RM?1:TR.aGrow(introT);           // strands lengthen from the edge, reel f6–f40
   const fill = RM?1:lerp(0.3,1,eo(clamp((introT-0.3)/1.7)));
   const settle = RM?1:seg(introT,1.9,3.0);                 // reel 2.0–3.0 s: far part dims behind a soft edge
@@ -1053,6 +1116,12 @@ function frame(now){
   const target=scrollY/K;
   sSm = RM ? target : target+(sSm-target)*Math.exp(-dt/150);
   if(Math.abs(target-sSm)<0.0004) sSm=target;
+  if(portrait()){
+    navEls.forEach(e=>{if(e.style.opacity!=='1') e.style.opacity=1;});
+    if(gl&&pS) render(scene(0,9),now/1000,0);
+    requestAnimationFrame(frame);
+    return;
+  }
   const it=RM?9:intro(now);
   const tau=storyToTau(sSm);
   [heroH,heroE,bH,bE,cH,cE].forEach(x=>x.tick(now));
