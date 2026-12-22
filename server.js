@@ -47,7 +47,7 @@ app.get(['/emp', '/emp/'], (req, res) => {
 });
 
 app.get('/', (req, res) => {
-    res.status(404).send('Vforever Main Site — Visit /hiring for the Talent & Hiring Portal.');
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 const DEFAULT_PORTAL_SETTINGS = {
