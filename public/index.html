@@ -145,42 +145,101 @@ a{color:inherit;text-decoration:none}
 }
 @media (prefers-reduced-motion:reduce){.blk{transition:none}}
 
-/* Vforever enterprise sections flowing seamlessly over the live WebGL iris */
+/* Vforever enterprise sections — seamless editorial continuation of the obsidian & gold WebGL canvas */
 html{scroll-behavior:smooth}
 .nav{transition:background-color .28s ease,backdrop-filter .28s ease,border-color .28s ease;border-bottom:1px solid transparent}
-.nav.scrolled{background:rgba(14,9,4,.58);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:rgba(255,240,215,.08)}
-#vfSections{position:relative;z-index:15;background:transparent;margin-top:-12vh;padding-top:24px;padding-bottom:24px}
-.vf-wrap{max-width:1240px;margin:0 auto;padding:78px 36px;opacity:0;transform:translate3d(0,42px,0) scale(.985);transition:opacity .75s cubic-bezier(.22,1,.36,1),transform .75s cubic-bezier(.22,1,.36,1);will-change:transform,opacity}
-.vf-wrap.in-view{opacity:1;transform:translate3d(0,0,0) scale(1)}
-.vf-head{max-width:680px;margin-bottom:44px}
-.vf-head .eyebrow{margin-bottom:16px}
-.vf-title{font-size:clamp(28px,3.2vw,44px);font-weight:400;letter-spacing:-.022em;line-height:1.12;color:var(--ink)}
-.vf-sub{margin-top:14px;color:var(--grey);font-size:15.5px;line-height:1.55}
-.vf-grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.vf-grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.vf-grid-2{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:stretch}
-.vf-card{border-radius:14px;background:rgba(16,11,6,.38);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,240,215,.08);padding:26px;transition:border-color .22s ease,background-color .22s ease,transform .22s ease}
-.vf-card:hover{border-color:rgba(231,189,100,.42);background:rgba(26,18,10,.55);transform:translateY(-2px)}
-.vf-num{font-size:10.5px;font-weight:600;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin-bottom:14px;display:block}
-.vf-card h3{font-size:18px;font-weight:400;letter-spacing:-.015em;color:var(--ink);margin-bottom:10px}
-.vf-card p{font-size:13.5px;line-height:1.6;color:var(--grey)}
-.vf-partner{display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:14px;background:rgba(16,11,6,.38);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,240,215,.08);transition:border-color .22s ease,background-color .22s ease,transform .22s ease}
-.vf-partner:hover{border-color:rgba(231,189,100,.42);background:rgba(26,18,10,.55);transform:translateY(-2px)}
-.vf-partner svg{width:30px;height:30px;flex:none;color:var(--gold)}
-.vf-partner span{font-size:15px;font-weight:400;letter-spacing:-.01em;color:var(--ink)}
-.vf-partner small{display:block;font-size:11px;color:rgba(245,244,247,.5);font-weight:400;margin-top:2px}
-.vf-contact-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-radius:14px;background:rgba(16,11,6,.38);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,240,215,.08);transition:border-color .22s ease,background-color .22s ease,transform .22s ease}
-.vf-contact-item:hover{border-color:rgba(231,189,100,.45);background:rgba(26,18,10,.58);transform:translateY(-2px)}
-.vf-contact-item small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
-.vf-contact-item strong{font-size:16px;font-weight:500;color:var(--ink)}
-.vf-form{display:flex;flex-direction:column;gap:14px}
-.vf-input{width:100%;background:rgba(10,7,4,.55);border:1px solid rgba(255,240,215,.14);border-radius:12px;padding:13px 16px;color:var(--ink);font-family:inherit;font-size:13.5px;outline:none;transition:border-color .2s ease,background-color .2s ease}
-.vf-input:focus{border-color:var(--gold);background:rgba(16,11,6,.75)}
-.vf-submit{height:46px;border-radius:999px;border:0;background:#fff;color:#141008;font-family:inherit;font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;cursor:pointer;transition:background-color .2s ease,transform .15s ease}
-.vf-submit:hover{background:#f4d898;transform:translateY(-1px)}
-.vf-footer{border-top:1px solid rgba(255,240,215,.12);background:rgba(14,9,4,.52);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:34px 36px;max-width:1240px;margin:24px auto 0;border-radius:18px 18px 0 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;font-size:12px;color:rgba(245,244,247,.62)}
-@media (max-width:960px){.vf-grid-4{grid-template-columns:repeat(2,1fr)}.vf-grid-3{grid-template-columns:1fr}.vf-grid-2{grid-template-columns:1fr}}
-@media (max-width:600px){.vf-wrap{padding:60px 20px}.vf-grid-4{grid-template-columns:1fr}.vf-footer{padding:28px 20px}}
+.nav.scrolled{background:rgba(14,9,4,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:rgba(255,240,215,.08)}
+
+#vfSections{position:relative;z-index:15;margin-top:-10vh;background:linear-gradient(180deg,rgba(14,9,4,0) 0%,rgba(14,9,4,.36) 10%,rgba(14,9,4,.58) 38%,rgba(14,9,4,.72) 100%)}
+.vf-wrap{max-width:1320px;margin:0 auto;padding:110px clamp(22px,5vw,71px);border-top:1px solid rgba(255,240,215,.08);opacity:0;transform:translate3d(0,32px,0);transition:opacity .75s cubic-bezier(.22,1,.36,1),transform .75s cubic-bezier(.22,1,.36,1);will-change:transform,opacity}
+.vf-wrap:first-of-type{border-top:0;padding-top:120px}
+.vf-wrap.in-view{opacity:1;transform:translate3d(0,0,0)}
+
+.vf-head{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:end;margin-bottom:58px}
+.vf-head .eyebrow{margin-bottom:18px}
+.vf-title{font-size:clamp(30px,3.6vw,50px);font-weight:400;letter-spacing:-.022em;line-height:1.08;color:var(--ink)}
+.vf-sub{color:var(--grey);font-size:15.5px;line-height:1.52;letter-spacing:-.003em;max-width:460px;justify-self:end;padding-bottom:4px}
+
+/* Partners: open hairline-ruled architectural matrix with authentic official SVG logos */
+.vf-partner-grid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid rgba(255,240,215,.1);border-left:1px solid rgba(255,240,215,.1)}
+.vf-partner{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:152px;padding:28px 26px;border-right:1px solid rgba(255,240,215,.1);border-bottom:1px solid rgba(255,240,215,.1);background:rgba(14,9,4,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background-color .28s ease}
+.vf-partner::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0;transition:opacity .28s ease}
+.vf-partner:hover{background:rgba(231,189,100,.045)}
+.vf-partner:hover::after{opacity:.75}
+.vf-partner-logo{height:36px;display:flex;align-items:center;gap:10px}
+.vf-partner-logo img{max-height:28px;max-width:138px;width:auto;height:auto;object-fit:contain;object-position:left center;filter:brightness(0) invert(.94) sepia(.16) saturate(.45);opacity:.78;transition:filter .28s ease,opacity .28s ease,transform .28s ease}
+.vf-partner-logo img.logo-tall{max-height:38px}
+.vf-partner-logo img.logo-wide{max-height:24px;max-width:150px}
+.vf-partner-logo .logo-word{font-size:15px;font-weight:600;letter-spacing:.12em;color:rgba(245,244,247,.78);transition:color .28s ease}
+.vf-partner:hover .vf-partner-logo .logo-word{color:#fff}
+.vf-partner:hover .vf-partner-logo img{filter:brightness(0) invert(1);opacity:1;transform:translateX(2px)}
+.vf-partner-meta{margin-top:22px}
+.vf-partner-meta strong{display:block;font-size:13.5px;font-weight:400;letter-spacing:-.01em;color:var(--ink)}
+.vf-partner-meta small{display:block;font-size:11px;letter-spacing:.04em;color:rgba(245,244,247,.46);margin-top:3px}
+
+/* Services: refined editorial hairline ledger (no boxy cards) */
+.vf-ledger{border-top:1px solid rgba(255,240,215,.12)}
+.vf-row{display:grid;grid-template-columns:110px 1.1fr 1.2fr 36px;gap:28px;align-items:baseline;padding:34px 12px;border-bottom:1px solid rgba(255,240,215,.1);transition:background-color .25s ease,padding-left .25s ease}
+.vf-row:hover{background:rgba(231,189,100,.035);padding-left:20px}
+.vf-num{font-size:11px;font-weight:600;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;white-space:nowrap}
+.vf-row h3{font-size:clamp(20px,1.9vw,26px);font-weight:400;letter-spacing:-.02em;color:var(--ink);line-height:1.2}
+.vf-row p{font-size:14.5px;line-height:1.58;color:var(--grey)}
+.vf-row .vf-arrow{justify-self:end;color:rgba(245,244,247,.38);font-size:18px;transition:color .25s ease,transform .25s ease}
+.vf-row:hover .vf-arrow{color:var(--gold);transform:translateX(4px)}
+
+/* Delivery: open architectural phase strip with hero ring motif */
+.vf-phases{display:grid;grid-template-columns:repeat(3,1fr);gap:44px;border-top:1px solid rgba(231,189,100,.32);padding-top:38px}
+.vf-phase{position:relative}
+.vf-phase::before{content:"";position:absolute;top:-45px;left:0;width:13px;height:13px;border-radius:50%;background:var(--bg);border:1.6px solid var(--gold)}
+.vf-phase .vf-num{display:block;margin-bottom:16px}
+.vf-phase h3{font-size:clamp(20px,1.7vw,24px);font-weight:400;letter-spacing:-.018em;color:var(--ink);margin-bottom:12px}
+.vf-phase p{font-size:14.5px;line-height:1.6;color:var(--grey)}
+
+/* Contact: asymmetric open editorial layout with hairline form + signature pill button */
+.vf-contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:72px;align-items:start}
+.vf-contact-list{border-top:1px solid rgba(255,240,215,.12)}
+.vf-contact-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 6px;border-bottom:1px solid rgba(255,240,215,.1);transition:border-color .25s ease,padding-left .25s ease}
+.vf-contact-item:hover{border-bottom-color:rgba(231,189,100,.55);padding-left:12px}
+.vf-contact-item small{display:block;font-size:10.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.vf-contact-item strong{font-size:clamp(17px,1.5vw,21px);font-weight:400;letter-spacing:-.012em;color:var(--ink)}
+.vf-contact-item .vf-arrow{color:var(--gold);font-size:18px;transition:transform .25s ease}
+.vf-contact-item:hover .vf-arrow{transform:translateX(4px)}
+
+.vf-form{display:flex;flex-direction:column;gap:22px}
+.vf-field label{display:block;font-size:10.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(245,244,247,.5);margin-bottom:8px}
+.vf-input{width:100%;background:transparent;border:0;border-bottom:1px solid rgba(255,240,215,.18);border-radius:0;padding:10px 0 12px;color:var(--ink);font-family:inherit;font-size:15px;outline:none;resize:none;transition:border-color .22s ease}
+.vf-input::placeholder{color:rgba(245,244,247,.3)}
+.vf-input:focus{border-bottom-color:var(--gold)}
+.vf-form-actions{padding-top:8px}
+.vf-submit{cursor:pointer;border:0;font-family:inherit}
+.vf-submit:hover{background:#f4d898}
+
+/* Full-bleed edge-to-edge minimal footer */
+.vf-footer{border-top:1px solid rgba(255,240,215,.1);background:rgba(14,9,4,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.vf-footer-inner{max-width:1320px;margin:0 auto;padding:34px clamp(22px,5vw,71px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;font-size:12px;letter-spacing:.03em;color:rgba(245,244,247,.56)}
+.vf-footer a:hover{color:var(--gold)}
+
+@media (max-width:960px){
+  .vf-head{grid-template-columns:1fr;gap:18px;margin-bottom:42px}
+  .vf-sub{justify-self:start;max-width:600px}
+  .vf-partner-grid{grid-template-columns:repeat(2,1fr)}
+  .vf-row{grid-template-columns:72px 1fr;gap:12px 20px;padding:26px 4px}
+  .vf-row p{grid-column:2}
+  .vf-row .vf-arrow{display:none}
+  .vf-phases{grid-template-columns:1fr;gap:34px;border-top:0;padding-top:0}
+  .vf-phase{border-top:1px solid rgba(231,189,100,.24);padding-top:24px}
+  .vf-phase::before{top:-7px}
+  .vf-contact-grid{grid-template-columns:1fr;gap:48px}
+}
+@media (max-width:600px){
+  .vf-wrap{padding:72px 20px}
+  .vf-wrap:first-of-type{padding-top:80px}
+  .vf-partner-grid{grid-template-columns:1fr}
+  .vf-partner{min-height:124px;padding:22px 20px}
+  .vf-row{grid-template-columns:1fr;gap:8px;padding:22px 0}
+  .vf-row p{grid-column:1}
+  .vf-footer-inner{padding:26px 20px}
+}
 </style>
 
 </head>
@@ -212,45 +271,47 @@ html{scroll-behavior:smooth}
 </div>
 
 <main id="vfSections">
-  <!-- Partners Section (Original MNC Brands) -->
+  <!-- Partners Section (Official Brand Logos) -->
   <section class="vf-wrap" id="partners">
     <div class="vf-head">
-      <div class="eyebrow"><i></i><span>OUR TECHNOLOGY &amp; ENTERPRISE PARTNERS</span></div>
-      <h2 class="vf-title">Trusted across leading global technology ecosystems.</h2>
+      <div>
+        <div class="eyebrow"><i></i><span>TECHNOLOGY &amp; ENTERPRISE PARTNERS</span></div>
+        <h2 class="vf-title">Trusted across leading global technology ecosystems.</h2>
+      </div>
       <p class="vf-sub">We engineer and integrate enterprise-grade solutions across the world&rsquo;s most demanding cloud, AI, and infrastructure platforms.</p>
     </div>
-    <div class="vf-grid-4">
+    <div class="vf-partner-grid">
       <div class="vf-partner">
-        <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><text x="18" y="22.5" text-anchor="middle" fill="#f4d898" font-family="Geist,system-ui,sans-serif" font-size="13" font-weight="600" letter-spacing="-0.03em">In</text></svg>
-        <div><span>Infosys</span><small>Global Digital &amp; Consulting</small></div>
+        <div class="vf-partner-logo"><img class="logo-wide" src="/logos/microsoft.svg" alt="Microsoft logo" loading="lazy"/></div>
+        <div class="vf-partner-meta"><strong>Microsoft</strong><small>Azure &amp; Enterprise Cloud</small></div>
       </div>
       <div class="vf-partner">
-        <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><text x="18" y="22" text-anchor="middle" fill="#f4d898" font-family="Geist,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="0.06em">TCS</text></svg>
-        <div><span>TCS</span><small>Tata Consultancy Services</small></div>
+        <div class="vf-partner-logo"><img src="/logos/google.svg" alt="Google logo" loading="lazy"/></div>
+        <div class="vf-partner-meta"><strong>Google</strong><small>Cloud &amp; AI Infrastructure</small></div>
       </div>
       <div class="vf-partner">
-        <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><path d="M12 22c3.2-5 6.8-8.5 12-9.5-1.2 4.2-4.6 8.5-9.5 10.2 2.4-.2 5.2.3 7.5 1.8" stroke="#f4d898" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div><span>Capgemini</span><small>Engineering &amp; Transformation</small></div>
+        <div class="vf-partner-logo"><img class="logo-tall" src="/logos/aws.svg" alt="Amazon Web Services logo" loading="lazy"/></div>
+        <div class="vf-partner-meta"><strong>Amazon AWS</strong><small>Distributed Cloud Systems</small></div>
       </div>
       <div class="vf-partner">
-        <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><path d="M23.5 12.5 14 18l9.5 5.5-1.8 2.2L9.5 18l12.2-7.7z" fill="#f4d898"/></svg>
-        <div><span>Cognizant</span><small>Enterprise Modernization</small></div>
+        <div class="vf-partner-logo"><img class="logo-wide" src="/logos/nvidia.svg" alt="NVIDIA logo" loading="lazy"/></div>
+        <div class="vf-partner-meta"><strong>NVIDIA</strong><small>Accelerated AI Compute</small></div>
       </div>
       <div class="vf-partner">
-        <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><text x="16" y="23" text-anchor="middle" fill="#f5f4f7" font-family="Geist,system-ui,sans-serif" font-size="16" font-weight="600">D</text><circle cx="24" cy="22" r="2.2" fill="#e7bd64"/></svg>
-        <div><span>Deloitte</span><small>Advisory &amp; Cloud Systems</small></div>
+        <div class="vf-partner-logo"><img class="logo-tall" src="/logos/salesforce.svg" alt="Salesforce logo" loading="lazy"/></div>
+        <div class="vf-partner-meta"><strong>Salesforce</strong><small>Enterprise CRM &amp; Workflows</small></div>
       </div>
       <div class="vf-partner">
-        <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><path d="M10 12h3v10h5v2.5h-8V12zm9 0h8v2.5h-2.6v10h-2.8v-10H19V12z" fill="#f4d898"/></svg>
-        <div><span>LTIMindtree</span><small>Digital Product Engineering</small></div>
+        <div class="vf-partner-logo"><img src="/logos/stripe.svg" alt="Stripe logo" loading="lazy"/></div>
+        <div class="vf-partner-meta"><strong>Stripe</strong><small>Global FinTech Infrastructure</small></div>
       </div>
       <div class="vf-partner">
-        <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><circle cx="18" cy="18" r="7.5" stroke="#f4d898" stroke-width="1.4" stroke-dasharray="2.4 2.2"/><circle cx="18" cy="18" r="2.4" fill="#e7bd64"/></svg>
-        <div><span>Wipro</span><small>IT Infrastructure &amp; AI</small></div>
+        <div class="vf-partner-logo"><img src="/logos/cloudflare.svg" alt="Cloudflare logo" loading="lazy"/></div>
+        <div class="vf-partner-meta"><strong>Cloudflare</strong><small>Edge Security &amp; Zero Trust</small></div>
       </div>
       <div class="vf-partner">
-        <svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><text x="18" y="22" text-anchor="middle" fill="#f4d898" font-family="Geist,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="0.06em">HCL</text></svg>
-        <div><span>HCLTech</span><small>Platform &amp; SRE Operations</small></div>
+        <div class="vf-partner-logo"><img src="/logos/datadog.svg" alt="Datadog logo" loading="lazy"/><span class="logo-word">DATADOG</span></div>
+        <div class="vf-partner-meta"><strong>Datadog</strong><small>Observability &amp; Telemetry</small></div>
       </div>
     </div>
   </section>
@@ -258,30 +319,36 @@ html{scroll-behavior:smooth}
   <!-- Enterprise Services Section -->
   <section class="vf-wrap" id="services">
     <div class="vf-head">
-      <div class="eyebrow"><i></i><span>ENTERPRISE SERVICES</span></div>
-      <h2 class="vf-title">Full-lifecycle software &amp; infrastructure engineering.</h2>
+      <div>
+        <div class="eyebrow"><i></i><span>ENTERPRISE SERVICES</span></div>
+        <h2 class="vf-title">Full-lifecycle software &amp; infrastructure engineering.</h2>
+      </div>
       <p class="vf-sub">Dedicated engineering services tailored for high-scale enterprise workloads, strict SLAs, and modern cloud-native architectures.</p>
     </div>
-    <div class="vf-grid-4">
-      <div class="vf-card">
-        <span class="vf-num">01 / Cloud &amp; Core</span>
+    <div class="vf-ledger">
+      <div class="vf-row">
+        <span class="vf-num">01</span>
         <h3>Cloud &amp; Platform Engineering</h3>
         <p>Multi-region cloud architecture, Kubernetes orchestration, distributed microservices, and zero-downtime legacy modernization.</p>
+        <span class="vf-arrow">&rarr;</span>
       </div>
-      <div class="vf-card">
-        <span class="vf-num">02 / Intelligence</span>
+      <div class="vf-row">
+        <span class="vf-num">02</span>
         <h3>Enterprise AI &amp; Data Systems</h3>
         <p>Production LLM pipelines, real-time streaming analytics, governed data lakes, and automated enterprise decision engines.</p>
+        <span class="vf-arrow">&rarr;</span>
       </div>
-      <div class="vf-card">
-        <span class="vf-num">03 / Product</span>
+      <div class="vf-row">
+        <span class="vf-num">03</span>
         <h3>Custom Digital Platforms</h3>
         <p>High-throughput web &amp; mobile applications, internal ERP/operations suites, and resilient API ecosystems built for scale.</p>
+        <span class="vf-arrow">&rarr;</span>
       </div>
-      <div class="vf-card">
-        <span class="vf-num">04 / Assurance</span>
+      <div class="vf-row">
+        <span class="vf-num">04</span>
         <h3>DevSecOps &amp; Security</h3>
         <p>Zero-trust network hardening, automated CI/CD pipelines, SOC2/ISO readiness, and 24/7 SRE observability.</p>
+        <span class="vf-arrow">&rarr;</span>
       </div>
     </div>
   </section>
@@ -289,21 +356,24 @@ html{scroll-behavior:smooth}
   <!-- Engagement & Delivery Section -->
   <section class="vf-wrap" id="delivery">
     <div class="vf-head">
-      <div class="eyebrow"><i></i><span>DELIVERY ARCHITECTURE</span></div>
-      <h2 class="vf-title">Structured execution from blueprint to production.</h2>
+      <div>
+        <div class="eyebrow"><i></i><span>DELIVERY ARCHITECTURE</span></div>
+        <h2 class="vf-title">Structured execution from blueprint to production.</h2>
+      </div>
+      <p class="vf-sub">Every engagement moves through three disciplined stages built for transparency, velocity, and long-term reliability.</p>
     </div>
-    <div class="vf-grid-3">
-      <div class="vf-card">
+    <div class="vf-phases">
+      <div class="vf-phase">
         <span class="vf-num">Phase 01</span>
         <h3>Architecture &amp; Discovery</h3>
         <p>System audits, threat modeling, scalability blueprints, and clear milestone roadmaps aligned with enterprise compliance.</p>
       </div>
-      <div class="vf-card">
+      <div class="vf-phase">
         <span class="vf-num">Phase 02</span>
         <h3>Dedicated Engineering Pods</h3>
         <p>Cross-functional squads of senior engineers, architects, and QA leads embedded seamlessly into your delivery cadence.</p>
       </div>
-      <div class="vf-card">
+      <div class="vf-phase">
         <span class="vf-num">Phase 03</span>
         <h3>Production Scale &amp; SLA</h3>
         <p>Continuous telemetry, automated regression gates, and round-the-clock operational reliability for mission-critical uptime.</p>
@@ -314,46 +384,58 @@ html{scroll-behavior:smooth}
   <!-- Contact Section -->
   <section class="vf-wrap" id="contact">
     <div class="vf-head">
-      <div class="eyebrow"><i></i><span>CONTACT US</span></div>
-      <h2 class="vf-title">Start a conversation with Vforever.</h2>
+      <div>
+        <div class="eyebrow"><i></i><span>CONTACT US</span></div>
+        <h2 class="vf-title">Start a conversation with Vforever.</h2>
+      </div>
       <p class="vf-sub">Reach out to our enterprise engineering and solutions desk for project inquiries, technical partnerships, or consultations.</p>
     </div>
-    <div class="vf-grid-2">
-      <div class="space-y-3" style="display:flex;flex-direction:column;gap:14px">
+    <div class="vf-contact-grid">
+      <div class="vf-contact-list">
         <a class="vf-contact-item" href="mailto:info@vforever.in">
           <div><small>Official Email</small><strong>info@vforever.in</strong></div>
-          <span style="color:var(--gold);font-size:16px">&rarr;</span>
+          <span class="vf-arrow">&rarr;</span>
         </a>
         <a class="vf-contact-item" href="tel:+917987304066">
           <div><small>Enterprise Desk I</small><strong>+91 79873 04066</strong></div>
-          <span style="color:var(--gold);font-size:16px">&rarr;</span>
+          <span class="vf-arrow">&rarr;</span>
         </a>
         <a class="vf-contact-item" href="tel:+919303008788">
           <div><small>Enterprise Desk II</small><strong>+91 93030 08788</strong></div>
-          <span style="color:var(--gold);font-size:16px">&rarr;</span>
+          <span class="vf-arrow">&rarr;</span>
         </a>
       </div>
-      <div class="vf-card">
-        <h3 style="margin-bottom:14px">Send an Inquiry</h3>
-        <form class="vf-form" id="vfContactForm">
-          <input class="vf-input" id="vfName" type="text" placeholder="Your Name / Organization" required />
-          <input class="vf-input" id="vfEmail" type="email" placeholder="Work Email" required />
-          <textarea class="vf-input" id="vfMsg" rows="3" placeholder="Tell us about your project or requirements..." required></textarea>
-          <button class="vf-submit" type="submit">Send Message &rarr;</button>
-        </form>
-      </div>
+      <form class="vf-form" id="vfContactForm">
+        <div class="vf-field">
+          <label for="vfName">Name / Organization</label>
+          <input class="vf-input" id="vfName" type="text" placeholder="Your full name or company" required />
+        </div>
+        <div class="vf-field">
+          <label for="vfEmail">Work Email</label>
+          <input class="vf-input" id="vfEmail" type="email" placeholder="you@company.com" required />
+        </div>
+        <div class="vf-field">
+          <label for="vfMsg">Project Requirements</label>
+          <textarea class="vf-input" id="vfMsg" rows="3" placeholder="Tell us about your project, timeline, or partnership..." required></textarea>
+        </div>
+        <div class="vf-form-actions">
+          <button class="btn pri vf-submit" type="submit">SEND INQUIRY <b>+</b></button>
+        </div>
+      </form>
     </div>
   </section>
 
   <footer class="vf-footer">
-    <div style="display:flex;align-items:center;gap:10px;color:var(--ink)">
-      <svg width="24" height="15" viewBox="0 0 28 18"><use href="#mark"/></svg>
-      <span>Vforever &mdash; Enterprise Technology &amp; Engineering Services</span>
-    </div>
-    <div style="display:flex;gap:20px;flex-wrap:wrap">
-      <a href="mailto:info@vforever.in">info@vforever.in</a>
-      <a href="tel:+917987304066">+91 79873 04066</a>
-      <a href="tel:+919303008788">+91 93030 08788</a>
+    <div class="vf-footer-inner">
+      <div style="display:flex;align-items:center;gap:10px;color:var(--ink)">
+        <svg width="24" height="15" viewBox="0 0 28 18"><use href="#mark"/></svg>
+        <span>Vforever &mdash; Enterprise Technology &amp; Engineering Services</span>
+      </div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap">
+        <a href="mailto:info@vforever.in">info@vforever.in</a>
+        <a href="tel:+917987304066">+91 79873 04066</a>
+        <a href="tel:+919303008788">+91 93030 08788</a>
+      </div>
     </div>
   </footer>
 </main>
